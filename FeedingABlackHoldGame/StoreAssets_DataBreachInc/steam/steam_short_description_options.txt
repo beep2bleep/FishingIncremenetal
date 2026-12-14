@@ -6,5 +6,5 @@ Steam short description options
 
 3. Breach corporate infrastructure one sortie at a time. Mine blocks, dodge defenses, break daemon cores, and build an upgrade economy that pushes deeper.
 
-4. Data Breach Inc. is an arcade incremental: carve through a hostile firewall, extract resources, unlock side operations, and chase faster daemon-core clears.
+4. Data Breach Inc.: Hacking Incremental is an arcade incremental: carve through a hostile firewall, extract resources, unlock side operations, and chase faster daemon-core clears.
 

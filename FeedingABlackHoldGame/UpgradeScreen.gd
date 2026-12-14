@@ -284,6 +284,8 @@ var state: int:
 
 
 func _ready() -> void :
+    if Util.is_open_pit_game_active():
+        preload("res://Games/OpenPitEmpire/DataBreachTelemetry.gd").ensure(self).enter_stage("upgrades")
     _open_pit_startup_ready_started_msec = Time.get_ticks_msec()
     var ready_step_started_msec := _open_pit_startup_ready_started_msec
     _print_open_pit_startup("ready_begin")
@@ -1139,7 +1141,7 @@ func _refresh_demo_mode_label_visibility() -> void:
         if Util.is_mining_game_active():
             game_mode_label.text = ""
         elif Util.is_open_pit_game_active():
-            game_mode_label.text = "Data Breach Inc."
+            game_mode_label.text = "Data Breach Inc.: Hacking Incremental"
             game_mode_label.add_theme_color_override("font_color", Color(0.95, 0.76, 0.38, 1.0))
         elif Util.is_open_pit_orbit_game_active():
             game_mode_label.text = tr("OPEN_PIT_ORBIT")

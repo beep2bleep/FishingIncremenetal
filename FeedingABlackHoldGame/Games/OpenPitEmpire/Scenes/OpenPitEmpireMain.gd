@@ -732,6 +732,8 @@ var editor_debug_damage_boost := false
 var editor_debug_preview_release_hud := false
 var editor_debug_unlock_chord_enabled := false
 var current_flight_number := 1
+var retention_telemetry: Node
+var _retention_observation_time := 0.0
 var pause_menu
 var summary_graph
 var summary_money_history_chart
@@ -1400,7 +1402,7 @@ func _build_ui() -> void:
     summary_margin.add_child(summary_vbox)
 
     var title := Label.new()
-    title.text = "Data Breach Inc."
+    title.text = "Data Breach Inc.: Hacking Incremental"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 32)
     title.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0, 1.0))
@@ -1632,6 +1634,10 @@ func _start_run() -> void:
     runtime_stats = BALANCE.build_runtime_stats(upgrades, PROGRESS.get_xp_upgrade_levels(), PROGRESS.get_core_upgrade_levels())
     current_depth_level = clampi(int(persistent_data.get("selected_depth_level", 1)), 1, BALANCE.MAX_DEPTH_LEVEL)
     _track_first_play_analytics_if_needed()
+    if validation_autopilot_mode == "":
+        retention_telemetry = preload("res://Games/OpenPitEmpire/DataBreachTelemetry.gd").ensure(self)
+        retention_telemetry.enter_stage("run", {"flight": current_flight_number, "depth_level": current_depth_level})
+        retention_telemetry.milestone("first_run")
     bottom_phase_unlocked = bool(persistent_data.get("bottom_phase_unlocked", false))
     current_layer_depth = 1
     defense_transition_pending = false
@@ -1873,6 +1879,8 @@ func _try_start_core_defense(core: Dictionary, _shared_max_hp: float) -> Diction
     persistent_data["open_pit_defense_pending"] = spec.duplicate(true)
     PROGRESS.save_data(persistent_data)
     defense_transition_pending = true
+    if retention_telemetry != null:
+        retention_telemetry.enter_stage("side_operation", {"game_id": str(spec.get("game_id", ""))})
     call_deferred("_launch_core_defense_challenge", spec)
     return {"handled": true, "hp_ratio": 0.01}
 
@@ -2084,6 +2092,14 @@ func _handle_core_destroyed_result(result: Dictionary) -> void:
         breach_chat.record_node_destroyed(true)
 
 func _process(delta: float) -> void:
+    _retention_observation_time += delta
+    if retention_telemetry != null and _retention_observation_time >= 1.0 and not run_finished:
+        _retention_observation_time = 0.0
+        retention_telemetry.context.merge({"nodes_mined": nodes_mined, "cargo_units": cargo_units, "time_left": int(time_left), "cores_destroyed": cores_destroyed_this_run, "fps": Engine.get_frames_per_second(), "assists_used": editor_debug_unlock_chord_enabled}, true)
+        if nodes_mined > 0:
+            retention_telemetry.milestone("first_block_mined")
+        if cargo_units > 0:
+            retention_telemetry.milestone("first_pickup")
     var now_usec := Time.get_ticks_usec()
     var actual_frame_ms := 0.0
     if _last_process_frame_ticks_usec > 0:
@@ -5951,6 +5967,12 @@ func _finish_run(returned: bool, reason: String) -> void:
     var keep_percent := 1.0 if returned else float(runtime_stats.get("salvage_keep", 0.0))
     var money_award := int(round(float(total_money) * keep_percent))
     var xp_award := xp_earned_this_run + mining_drone_xp
+    if retention_telemetry != null:
+        retention_telemetry.record("run_end", {"returned": returned, "reason": reason, "money_award": money_award, "nodes_mined": nodes_mined, "cores_destroyed": cores_destroyed_this_run, "sortie_seconds": maxf(0.0, float(runtime_stats.get("run_time", 30.0)) - time_left), "cargo_units": cargo_units})
+        retention_telemetry.enter_stage("summary", {"flight": current_flight_number, "reason": reason})
+        retention_telemetry.milestone("first_run_complete")
+        if returned:
+            retention_telemetry.milestone("first_extraction")
     summary_overlay.visible = true
     summary_save_anim_time = 0.0
     summary_save_pending = true
@@ -6152,6 +6174,8 @@ func _submit_clear_time_leaderboards_if_needed(previous_total_cores_destroyed: i
             SteamHandler.submit_open_pit_full_clear_time(run_clock_seconds)
 
 func _show_demo_core8_end_dialog() -> void:
+    if retention_telemetry != null:
+        retention_telemetry.enter_stage("demo_complete")
     _ensure_demo_core8_end_dialog()
     if demo_core8_end_dialog == null:
         return
@@ -6311,6 +6335,8 @@ func _on_demo_core8_continue_pressed() -> void:
     _return_to_upgrades()
 
 func _on_demo_core8_wishlist_pressed() -> void:
+    if retention_telemetry != null:
+        retention_telemetry.record("wishlist_click")
     _open_demo_wishlist_url()
     _on_demo_core8_continue_pressed()
 

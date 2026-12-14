@@ -5,12 +5,13 @@ const STARFIELD_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpir
 const MENU_GAME_IMAGE := preload("res://Games/OpenPitEmpire/Art/event-header-1920x622 - Copy - Copy.png")
 
 func _ready() -> void:
-	super._ready()
-	_install_open_pit_empire_backdrop()
-	_install_open_pit_empire_menu_image()
+    super._ready()
+    preload("res://Games/OpenPitEmpire/DataBreachTelemetry.gd").ensure(self).enter_stage("menu")
+    _install_open_pit_empire_backdrop()
+    _install_open_pit_empire_menu_image()
 
 func get_main_title_translation_key() -> String:
-    return "OPEN PIT EMPIRE"
+    return "DATA BREACH INC.:\nHACKING INCREMENTAL"
 
 func _start_open_pit_flow(load_saved_run: bool) -> void:
     Global.ensure_default_game_mode_data()
@@ -28,31 +29,32 @@ func _on_play_pressed() -> void:
     _start_open_pit_flow(false)
 
 func _install_open_pit_empire_backdrop() -> void:
-	var background_layer := get_node_or_null("CanvasLayer2")
-	if background_layer == null:
-		return
-	var color_rect := background_layer.get_node_or_null("ColorRect") as ColorRect
-	if color_rect != null:
-		color_rect.color = Color(0.02, 0.03, 0.055, 1.0)
-	var starfield := STARFIELD_SCRIPT.new()
-	starfield.name = "OpenPitEmpireStarfield"
-	background_layer.add_child(starfield)
-	background_layer.move_child(starfield, background_layer.get_child_count() - 1)
-	var title := get_node_or_null("%MainTitle") as Label
-	if title != null:
-		title.add_theme_color_override("font_color", Color(0.86, 0.93, 1.0, 1.0))
+    var background_layer := get_node_or_null("CanvasLayer2")
+    if background_layer == null:
+        return
+    var color_rect := background_layer.get_node_or_null("ColorRect") as ColorRect
+    if color_rect != null:
+        color_rect.color = Color(0.02, 0.03, 0.055, 1.0)
+    var starfield := STARFIELD_SCRIPT.new()
+    starfield.name = "OpenPitEmpireStarfield"
+    background_layer.add_child(starfield)
+    background_layer.move_child(starfield, background_layer.get_child_count() - 1)
+    var title := get_node_or_null("%MainTitle") as Label
+    if title != null:
+        title.add_theme_font_size_override("font_size", 42)
+        title.add_theme_color_override("font_color", Color(0.86, 0.93, 1.0, 1.0))
 
 func _install_open_pit_empire_menu_image() -> void:
-	var pivot := get_node_or_null("Pivot")
-	if pivot != null:
-		var inherited_showcase := pivot.get_node_or_null("StartShowcase")
-		if inherited_showcase != null:
-			inherited_showcase.queue_free()
+    var pivot := get_node_or_null("Pivot")
+    if pivot != null:
+        var inherited_showcase := pivot.get_node_or_null("StartShowcase")
+        if inherited_showcase != null:
+            inherited_showcase.queue_free()
 
-	var logo := get_node_or_null("%Logo") as TextureRect
-	if logo == null:
-		return
-	logo.texture = MENU_GAME_IMAGE
-	logo.visible = true
-	logo.modulate = Color.WHITE
-	logo.custom_minimum_size = Vector2(560.0, 182.0)
+    var logo := get_node_or_null("%Logo") as TextureRect
+    if logo == null:
+        return
+    logo.texture = MENU_GAME_IMAGE
+    logo.visible = true
+    logo.modulate = Color.WHITE
+    logo.custom_minimum_size = Vector2(560.0, 182.0)

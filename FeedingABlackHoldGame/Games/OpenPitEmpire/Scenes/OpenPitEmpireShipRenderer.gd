@@ -26,6 +26,7 @@ var _last_forward_guide_alpha_mult := -1.0
 var _last_attack_range := -1.0
 var _last_pickup_range := -1.0
 var _last_auto_pickup := false
+var _last_thrusters_active := false
 
 const SOFT_ARC_LOAD_LIMIT := 12
 const HARD_ARC_LOAD_LIMIT := 20
@@ -169,6 +170,10 @@ func _process(_delta: float) -> void:
         needs_redraw = true
     if attack_visible or mega_active or overdrive_active or invuln_active or drones_active or trail_active or arcs_active or seismic_active or forward_attack_active or side_projectiles_active or side_attackers_active or forward_guide_active or barrier_hit_number_pulse > 0.0 or extraction_progress > 0.0 or extraction_visible:
         needs_redraw = true
+    var thrusters_active := scene_ref.ship_vel.length_squared() > 4.0 and not scene_ref.run_finished
+    if thrusters_active or thrusters_active != _last_thrusters_active:
+        needs_redraw = true
+    _last_thrusters_active = thrusters_active
     if needs_redraw:
         queue_redraw()
 
@@ -212,6 +217,7 @@ func _draw() -> void:
     scene_ref.perf_probe_end("ship_draw_rings", rings_start_us)
 
     draw_set_transform(Vector2.ZERO, scene_ref.get_ship_render_rotation())
+    _draw_afterburners()
     draw_colored_polygon(SHIP_POINTS, ship_fill)
     for idx in range(SHIP_POINTS.size()):
         draw_line(SHIP_POINTS[idx], SHIP_POINTS[(idx + 1) % SHIP_POINTS.size()], ship_line, 2.0)
@@ -236,6 +242,24 @@ func _draw() -> void:
     _draw_side_attackers()
     _draw_side_projectiles()
     scene_ref.perf_probe_end("ship_draw", perf_start_us)
+
+func _draw_afterburners() -> void:
+    var thrust := clampf(scene_ref.ship_vel.length() / maxf(float(scene_ref.runtime_stats.get("move_speed", 580.0)), 1.0), 0.0, 1.0)
+    if thrust < 0.02 or scene_ref.run_finished:
+        return
+    var flicker := 0.85 + 0.15 * sin(scene_ref.ship_glow_phase * 17.0)
+    var boosted := scene_ref.overdrive_timer > 0.0
+    var flame_length := (12.0 + thrust * 24.0) * flicker * (1.4 if boosted else 1.0)
+    var outer := Color(1.6, 0.48, 0.06, 0.75) if boosted else Color(0.12, 0.85, 1.7, 0.75)
+    for nozzle_x in [-1.8, 1.8]:
+        draw_colored_polygon(PackedVector2Array([
+            Vector2(nozzle_x - 2.0, 14.0), Vector2(nozzle_x + 2.0, 14.0),
+            Vector2(nozzle_x, 18.0 + flame_length),
+        ]), outer)
+        draw_colored_polygon(PackedVector2Array([
+            Vector2(nozzle_x - 0.8, 14.0), Vector2(nozzle_x + 0.8, 14.0),
+            Vector2(nozzle_x, 18.0 + flame_length * 0.65),
+        ]), Color(0.85, 1.4, 1.8, 0.95))
 
 func _draw_barrier_count_number() -> void:
     var barrier_text := str(scene_ref.barriers_left)

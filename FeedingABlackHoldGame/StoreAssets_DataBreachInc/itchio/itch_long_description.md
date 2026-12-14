@@ -1,8 +1,8 @@
-# Data Breach Inc.
+# Data Breach Inc.: Hacking Incremental
 
 Pilot a breach rig into hostile corporate infrastructure, mine the firewall for resources, crack daemon cores, and get out before the system decides you are part of the cleanup.
 
-Data Breach Inc. is an arcade incremental built around short sorties and long-term upgrades. Each run gives you a chance to mine blocks, break defenses, pressure a daemon core, bank resources, and push a little deeper into the machine.
+Data Breach Inc.: Hacking Incremental is an arcade incremental built around short sorties and long-term upgrades. Each run gives you a chance to mine blocks, break defenses, pressure a daemon core, bank resources, and push a little deeper into the machine.
 
 ## What You Do
 
@@ -27,7 +27,7 @@ The firewall keeps its own pressure. Daemon cores fight back, deeper layers hit 
 - Keep upgrading after messy runs
 - Learn the firewall before the full breach opens
 
-## In The Full Data Breach Inc. Structure
+## In The Full Data Breach Inc.: Hacking Incremental Structure
 
 - Persistent breach runs through a hostile firewall
 - Red Sky Defense side operation

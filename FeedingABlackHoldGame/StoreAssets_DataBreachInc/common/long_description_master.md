@@ -1,6 +1,6 @@
-# Data Breach Inc.
+# Data Breach Inc.: Hacking Incremental
 
-Data Breach Inc. is an arcade incremental about forcing your way through hostile corporate infrastructure with a breach rig, a growing upgrade tree, and just enough time to get out before the firewall swallows the run.
+Data Breach Inc.: Hacking Incremental is an arcade incremental about forcing your way through hostile corporate infrastructure with a breach rig, a growing upgrade tree, and just enough time to get out before the firewall swallows the run.
 
 Each sortie drops you into a procedurally carved firewall packed with mineable blocks, defensive nodes, countermeasures, and daemon cores. Mine what you can, cash out before the run collapses, then spend the haul on permanent upgrades that make the next breach faster, deeper, and stranger.
 
@@ -12,11 +12,11 @@ Between sorties, build your breach operation through layered upgrade trees. Impr
 
 ## Crack Daemon Cores
 
-The breach is not passive. Daemon cores fight back with shields, hit zones, countermeasures, and pressure that escalates as you move toward the center. Breaking cores unlocks new progression paths and pulls the wider Data Breach Inc. operation into view.
+The breach is not passive. Daemon cores fight back with shields, hit zones, countermeasures, and pressure that escalates as you move toward the center. Breaking cores unlocks new progression paths and pulls the wider Data Breach Inc.: Hacking Incremental operation into view.
 
 ## Connected Side Operations
 
-Data Breach Inc. links multiple arcade-incremental modes into one campaign structure. Unlock side operations, route resources back into your upgrade economy, and use each system to push the breach further.
+Data Breach Inc.: Hacking Incremental links multiple arcade-incremental modes into one campaign structure. Unlock side operations, route resources back into your upgrade economy, and use each system to push the breach further.
 
 ## Features
 

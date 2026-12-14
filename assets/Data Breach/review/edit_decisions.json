@@ -1,0 +1,65 @@
+[
+  {
+    "output_start": 0.0,
+    "duration": 4.0,
+    "source": "2026-06-04 18-39-30.mp4",
+    "source_start": 258.0,
+    "caption": "BUILD AN OVERPOWERED BREACH RIG"
+  },
+  {
+    "output_start": 4.0,
+    "duration": 1.0,
+    "source": "C:\\Godot Projects\\FishingIncremental\\assets\\Data Breach\\review\\render_parts\\reset.png",
+    "source_start": 0,
+    "caption": null
+  },
+  {
+    "output_start": 5.0,
+    "duration": 4.0,
+    "source": "2026-06-04 18-39-30.mp4",
+    "source_start": 35.0,
+    "caption": "MINE THE FIREWALL"
+  },
+  {
+    "output_start": 9.0,
+    "duration": 3.0,
+    "source": "2026-06-04 18-39-30.mp4",
+    "source_start": 70.0,
+    "caption": "BANK YOUR HAUL. BUY PERMANENT UPGRADES."
+  },
+  {
+    "output_start": 12.0,
+    "duration": 4.0,
+    "source": "trailerveg.mp4",
+    "source_start": 9.0,
+    "caption": "CUT DEEPER"
+  },
+  {
+    "output_start": 16.0,
+    "duration": 4.0,
+    "source": "2026-06-04 18-39-30.mp4",
+    "source_start": 248.0,
+    "caption": "CRACK DAEMON CORES"
+  },
+  {
+    "output_start": 20.0,
+    "duration": 2.5,
+    "source": "trailerveg.mp4",
+    "source_start": 27.0,
+    "caption": "UNLOCK CONNECTED SIDE OPERATIONS"
+  },
+  {
+    "output_start": 22.5,
+    "duration": 2.0,
+    "source": "trailerveg.mp4",
+    "source_start": 24.0,
+    "caption": "ONE MORE BREACH"
+  },
+  {
+    "output_start": 24.5,
+    "duration": 4.0,
+    "source": "C:\\Godot Projects\\FishingIncremental\\assets\\Data Breach\\review\\render_parts\\ending.png",
+    "source_start": 0,
+    "caption": null
+  }
+]

@@ -4,6 +4,7 @@ Use very little text on capsules. The title mark should carry most of the load.
 
 Primary capsule line:
 DATA BREACH INC.
+HACKING INCREMENTAL
 
 Optional tiny support line, only if readable:
 MINE. CRACK. EXTRACT.

@@ -312,6 +312,7 @@ static func apply_tree_purchase(upgrade_id: String, level: int, wallet_after_pur
         elif core_upgrade_id == "center_unlock":
             data["free_planet_mode"] = false
         save_data(data)
+        _track_upgrade_purchase(upgrade_id, level)
         return
     if BALANCE.is_xp_upgrade(upgrade_id):
         var xp_upgrades: Dictionary = data.get("xp_upgrades", {}).duplicate(true)
@@ -319,6 +320,7 @@ static func apply_tree_purchase(upgrade_id: String, level: int, wallet_after_pur
         data["xp_upgrades"] = xp_upgrades
         data["xp_currency"] = max(0, wallet_after_purchase)
         save_data(data)
+        _track_upgrade_purchase(upgrade_id, level)
         return
     var upgrades: Dictionary = data.get("upgrades", {}).duplicate(true)
     upgrades[upgrade_id] = max(level, int(upgrades.get(upgrade_id, 0)))
@@ -326,6 +328,16 @@ static func apply_tree_purchase(upgrade_id: String, level: int, wallet_after_pur
     data["wallet"] = max(0, wallet_after_purchase)
     BALANCE.refresh_depth_unlocks(data)
     save_data(data)
+    _track_upgrade_purchase(upgrade_id, level)
+
+static func _track_upgrade_purchase(upgrade_id: String, level: int) -> void:
+    var loop := Engine.get_main_loop() as SceneTree
+    if loop == null:
+        return
+    var telemetry := loop.root.get_node_or_null("DataBreachTelemetry")
+    if telemetry != null:
+        telemetry.record("upgrade_purchase", {"upgrade_id": upgrade_id, "level": level})
+        telemetry.milestone("first_upgrade")
 
 static func apply_tree_sale(upgrade_id: String, level: int, wallet_after_sale: int) -> void:
     var data := load_data()

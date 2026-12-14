@@ -14,7 +14,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Data Breach Inc."
+config/name="Data Breach Inc.: Hacking Incremental"
 run/main_scene="res://Core/Boot/AppBootstrap.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Data Breach Inc."
@@ -71,14 +71,14 @@ enabled=PackedStringArray("res://addons/controller_icons/plugin.cfg")
 
 [gameanalytics]
 
-build="v1.3.1"
+build="v1.3.2-review.1"
 game_key="de9707a68cd6fe69f19a31bf0c9efc3a"
 secret_key="705c5804eacaa943ebf386f91feec118cf4a01f2"
 info_log=true
 
 [global]
 
-Build="v1.3.1"
+Build="v1.3.2-review.1"
 Demo=false
 DemoWishlistUrl="https://store.steampowered.com/app/4671270/Data_Breach_Inc/"
 ShowAllModesInBuild=true

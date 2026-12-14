@@ -1,6 +1,6 @@
 [h2]Mine the firewall. Break the cores. Bank the breach.[/h2]
 
-Data Breach Inc. is an arcade incremental about breaking into hostile corporate infrastructure one risky sortie at a time. Pilot a breach rig, mine the firewall for resources, crack daemon cores, extract before the run turns ugly, and use the payout to make the next breach go deeper.
+Data Breach Inc.: Hacking Incremental is an arcade incremental about breaking into hostile corporate infrastructure one risky sortie at a time. Pilot a breach rig, mine the firewall for resources, crack daemon cores, extract before the run turns ugly, and use the payout to make the next breach go deeper.
 
 Every flight is part action run, part upgrade puzzle. You choose how hard to push: carve a safe route, chase valuable blocks, pressure a daemon core, or turn back early and bank the haul. Money, XP, and root kernels feed permanent upgrades for damage, attack speed, cargo, fuel, drones, range, payout scaling, and core-cracking power.
 
@@ -10,7 +10,7 @@ The firewall does not sit still. Deeper layers hit harder, daemon cores fight ba
 
 [h2]Demo target and full-operation structure[/h2]
 
-The demo is built around defeating the demo breach and chasing a cleaner time on the Defeat Demo leaderboard. The full Data Breach Inc. structure also connects side operations into the campaign, including Red Sky Defense and Deepcore, with resources and unlocks feeding back into the central breach.
+The demo is built around defeating the demo breach and chasing a cleaner time on the Defeat Demo leaderboard. The full Data Breach Inc.: Hacking Incremental structure also connects side operations into the campaign, including Red Sky Defense and Deepcore, with resources and unlocks feeding back into the central breach.
 
 [h2]Features[/h2]
 
@@ -21,6 +21,6 @@ The demo is built around defeating the demo breach and chasing a cleaner time on
 [*]Daemon core encounters with escalating defensive pressure
 [*]Multiple resource paths: cash, XP, and root kernels
 [*]Demo clear target with leaderboard-ready timing
-[*]Connected side operations in the full Data Breach Inc. structure
+[*]Connected side operations in the full Data Breach Inc.: Hacking Incremental structure
 [*]Short runs with long-term incremental progression
 [/list]

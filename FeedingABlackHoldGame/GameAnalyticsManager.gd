@@ -156,6 +156,9 @@ func track_progression_event(status: String, progression01: String, progression0
     addProgressionEvent(options)
 
 func refresh_active_game_session(force_restart: bool = false) -> void:
+    if "--disable-analytics" in OS.get_cmdline_user_args():
+        _enabled = false
+        return
     var credentials: Dictionary = _get_active_credentials()
     var game_id: String = str(credentials.get("game_id", Util.ACTIVE_GAME_VANGUARD))
     var game_key: String = str(credentials.get("game_key", ""))
