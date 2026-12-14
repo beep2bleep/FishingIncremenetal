@@ -65,6 +65,11 @@ static func fresh() -> Dictionary:
 	preload("res://Games/RowDivers/RowDiversTiming.gd").ensure(data)
 	return data
 
+static func entry_scene_path() -> String:
+	var data := load_data()
+	var has_played := bool(data.get("achievements", {}).get("FirstDive", false)) or int(data.get("runs", 0)) > 0 or float(data.get("gameplay_seconds", 0)) > 0
+	return "res://UpgradeScreen.tscn" if has_played else "res://Games/RowDivers/Scenes/RowDiversBattleScene.tscn"
+
 static func reset_progress(path = SAVE_PATH) -> Dictionary:
 	# Rebuild the complete campaign, including gameplay_seconds, milestones,
 	# upgrades, permanent stat bonuses, currencies, unlocks and ending choices.

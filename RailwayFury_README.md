@@ -1,5 +1,10 @@
 # RailwayFury / Row Divers
 
+Steam Windows **0.14** full **27387864** and demo **27387866** were built,
+verified and uploaded on December 14, 2026. Both are unassigned builds. This
+release skips upgrades on first play and advances enemy-free stretches at 3×
+speed. See `FeedingABlackHoldGame/Games/RowDivers/Docs/RELEASE_0.14.md`.
+
 The full Windows itch build 0.9 is uploaded as a private draft at `https://itch.io/game/edit/5397032` (owner preview: `https://beep2bleep.itch.io/railway-fury`). The demo remains public at `https://beep2bleep.itch.io/railway-fury-demo`. Full Steam 0.9 is live; the Steam demo 0.9 activation still requires Steam Mobile confirmation. See the 0.9 manifest for edition-specific upload status.
 
 Version **0.9** adds consistent controller cursor menus and detailed run/section analytics. Steam Full **26767539** is default; Demo **26767544** is uploaded and awaiting Steam Mobile confirmation to replace default 0.8. The Steam demo is released. Itch browser/Windows 0.9 are published with wishlist links. Cloud storage is owned by the released demo, with the full app sharing it. See `FeedingABlackHoldGame/Games/RowDivers/Docs/RELEASE_0.9.md` and `Build - RailwayFury/build_manifest_0.9.json` for status.
@@ -26,6 +31,8 @@ Open `FeedingABlackHoldGame/project.godot` with Godot 4.6, or run `Launch-Railwa
 This checkout uses branch `RailwayFury`, based on GitHub HEAD `041f383a036fdb06c216335010abf67647dcc792` of `beep2bleep/FishingIncremenetal`. Startup uses the main project's `AppBootstrap` and `GameLauncher`, with a single Railway Fury / Row Divers entry. That entry opens the main project's shared `UpgradeScreen.tscn`; PLAY opens `Games/RowDivers/Scenes/RowDiversBattleScene.tscn`, and the end screen returns to the shared upgrade screen.
 
 The module is under `FeedingABlackHoldGame/Games/RowDivers`. Other games' gameplay files are unchanged. Routing is added to `Util.gd`; the existing shared application services remain loaded.
+
+New players skip the upgrade screen and enter their first run directly, with the existing controls tutorial. Later launches open upgrades, including after abandoning the first run. During runs, stretches with no living enemy within weapon range advance at 3× speed; normal speed resumes as soon as an enemy enters range, regardless of aim or lane. This uses normal-size simulation steps and leaves menus and real play-time tracking unchanged. Verify with `Games/RowDivers/Tools/VerifyFirstPlayPacing.gd` using the isolated `RailwayFuryControllerQA` save folder.
 
 The polish pass uses selected Synty Dark Fantasy character and weapon meshes, with looping skeletal idle animations, weapon recoil, damage/loot feedback, boss bars and ability cooldown cards. Start, settings and upgrades reuse the main project's scenes. The pause screen embeds the same `Settings.tscn`, including volume, display and text-size controls. A four-page tutorial appears on the first dive and can be reopened through HOW TO PLAY.
 

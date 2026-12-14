@@ -11,7 +11,7 @@ func check(ok, message):
 func run():
 	ProjectSettings.set_setting("railway_fury/debug/enable_speed_cheats", false)
 	var demo = Progress.Demo.enabled()
-	check(ProjectSettings.get_setting("application/config/version", "") == "0.13", "Steam pack version is 0.13")
+	check(ProjectSettings.get_setting("application/config/version", "") == "0.14", "Steam pack version is 0.14")
 	root.get_node("Util").set_active_game_id("rowdivers")
 	check(load("res://Core/Boot/GameLauncher.gd").can_instantiate(), "Shipping launcher script parses")
 	var steam = root.get_node("SteamHandler")
@@ -46,6 +46,10 @@ func run():
 	data.controls_seen = true
 	data.unlocks.Dagger = true
 	Progress.active_data_cache = data
+	Progress.cache_profile_path = Progress.progress_path()
+	check(Progress.entry_scene_path().ends_with("RowDiversBattleScene.tscn"), "Fresh shipping profile skips upgrades")
+	data.achievements.FirstDive = true
+	check(Progress.entry_scene_path() == "res://UpgradeScreen.tscn", "Returning shipping profile opens upgrades")
 	var battle = load("res://Games/RowDivers/Scenes/RowDiversBattleScene.gd").new()
 	battle.persist_results = false
 	root.add_child(battle)
@@ -55,10 +59,22 @@ func run():
 	check(not battle.debug_speed_cheats_enabled(), "Release build hides editor cheats")
 	for enemy in battle.enemies: enemy.node.free()
 	battle.enemies.clear()
+	battle._physics_process(1.0 / 60.0)
+	check(is_equal_approx(battle.elapsed, 3.0 / 60.0), "Shipping enemy downtime runs at 3x")
 	battle._spawn_enemy(battle.player_position+Vector3(0,0,-2),0)
+	battle.enemies.back().hp = 100000
+	var before: float = battle.elapsed
+	battle._physics_process(1.0 / 60.0)
+	check(is_equal_approx(battle.elapsed - before, 1.0 / 60.0), "Shipping enemy in range restores normal speed")
+	battle.suspended = true
+	before = battle.elapsed
+	battle._physics_process(1.0 / 60.0)
+	check(is_equal_approx(battle.elapsed, before), "Shipping pause stops fast-forward")
+	battle.suspended = false
+	var flights_before: int = battle.dagger_flights.size()
 	battle._dagger_hit(battle.enemies.back())
 	battle._advance_daggers(0.1)
-	check(battle.dagger_flights.size()==1, "Packed dagger art loads")
+	check(battle.dagger_flights.size()==flights_before + 1, "Packed dagger art loads")
 	battle._spawn_enemy(battle.player_position+Vector3(0,0,-3),6)
 	var boss: Dictionary = battle.enemies.back()
 	battle._hit(boss,boss.hp+1)

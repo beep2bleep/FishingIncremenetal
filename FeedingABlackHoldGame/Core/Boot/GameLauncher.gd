@@ -284,7 +284,9 @@ func _start_game(game_id: String) -> void:
         return
     if game_id == Util.ACTIVE_GAME_ROW_DIVERS:
         _refresh_gameanalytics_session_after_transition()
-        SceneChanger.change_to_new_scene(Util.get_upgrade_scene_path(), null, 0.2)
+        var entry_path = Util.get_direct_launch_scene_path()
+        Global.start_in_upgrade_scene = entry_path == Util.get_upgrade_scene_path()
+        SceneChanger.change_to_new_scene(entry_path, null, 0.2)
         return
     SceneChanger.change_to_new_scene(Util.get_main_scene_path(), null, 0.2)
 

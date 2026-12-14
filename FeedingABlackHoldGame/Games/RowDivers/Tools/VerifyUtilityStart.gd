@@ -56,6 +56,7 @@ func run() -> void:
 	for utility in control.UTILITY_BUTTONS:
 		Progress.free_aim_mode = true
 		Progress.active_data_cache = Progress.fresh()
+		Progress.active_data_cache.achievements.FirstDive = true
 		Progress.save_data(Progress.active_data_cache)
 		var launcher = load("res://Core/Boot/GameLauncher.tscn").instantiate()
 		root.add_child(launcher)

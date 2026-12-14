@@ -648,10 +648,24 @@ func _physics_process(delta: float) -> void:
 	# projectile/contact checks, row ticks and all ability durations at fast speed.
 	var steps = (debug_speed if debug_speed_cheats_enabled() else 1) * (2 if running else 1)
 	for step in range(steps):
-		if not suspended and not ended:
-			# Each repeated step advances both combat and the track clock by delta.
-			data.gameplay_seconds = float(data.get("gameplay_seconds",0)) + delta
-		_simulate_step(delta)
+		var gap_steps := 3 if _between_enemies() else 1
+		for gap_step in range(gap_steps):
+			# Recheck after every normal-size step so combat resumes at normal speed
+			# as soon as an enemy enters range, even within this physics frame.
+			if gap_step > 0 and not _between_enemies(): break
+			if not suspended and not ended:
+				data.gameplay_seconds = float(data.get("gameplay_seconds",0)) + delta
+			_simulate_step(delta)
+
+func _between_enemies() -> bool:
+	if suspended or ended: return false
+	var reach := maxf(s("Distance_Range"), s("Melee_range") if unlocked("Dagger") else 0.0)
+	for enemy in enemies:
+		if enemy.hp <= 0: continue
+		var offset: Vector3 = enemy.node.position - player_position
+		# Range is independent of aim and lane, including enemies beside or behind us.
+		if Vector2(offset.x, offset.z).length() <= reach: return false
+	return true
 
 func _advance_horizontal_axis(target: float, delta: float) -> float:
 	# Unity InputManager: sensitivity/gravity=3, snap=true, dead zone=0.001.
