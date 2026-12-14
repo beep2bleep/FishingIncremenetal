@@ -1,0 +1,23 @@
+{
+  "build": "v1.3.2-review.1",
+  "exports": [
+    {
+      "kind": "full",
+      "app_id": 4671270,
+      "archive": "C:\\Godot Projects\\FishingIncremental\\Build - Data Breach\\Review feedback v1.3.2\\DataBreach_full_v1.3.2.zip",
+      "sha256": "edc5de9ceaf9b785ff0757dc3a703286e7ad05255c5a273613bedc29d20bdc06",
+      "bytes": 178809179
+    },
+    {
+      "kind": "demo",
+      "app_id": 4671300,
+      "archive": "C:\\Godot Projects\\FishingIncremental\\Build - Data Breach\\Review feedback v1.3.2\\DataBreach_demo_v1.3.2.zip",
+      "sha256": "054b1fe7f6b50b1884458f842a1cb6850e29e4ee683f50974c08e7500c73c6df",
+      "bytes": 178809204
+    }
+  ],
+  "source_base_commit": "f96b4a2b5b53554c320e374cbc41770e70eed13e",
+  "source_dirty": true,
+  "steam_full_build_id": 27388709,
+  "steam_demo_build_id": 27388717
+}
