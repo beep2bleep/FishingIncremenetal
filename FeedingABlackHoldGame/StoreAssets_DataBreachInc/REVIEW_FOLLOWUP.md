@@ -1,5 +1,7 @@
 # Data Breach Inc.: Hacking Incremental — review follow-up
 
+Publishing progress is recorded in [RELEASE_STATUS_2026-12-14.md](RELEASE_STATUS_2026-12-14.md); that report supersedes the original publishing checklist below.
+
 ## Delivered locally
 
 - The Godot application title, Data Breach main menu, upgrade screen, results screen and store copy use the requested title. The menu uses two lines so the genre remains readable.

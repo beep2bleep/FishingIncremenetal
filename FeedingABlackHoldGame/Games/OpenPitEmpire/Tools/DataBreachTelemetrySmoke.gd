@@ -15,6 +15,14 @@ func _check(condition: bool, message: String) -> void:
         failures.append(message)
 
 func _run() -> void:
+    var args := OS.get_cmdline_user_args()
+    if "--expected-full" in args or "--expected-demo" in args:
+        var expected_demo := "--expected-demo" in args
+        _check(bool(ProjectSettings.get_setting("global/Demo", false)) == expected_demo, "Export must use the intended full/demo mode")
+        _check(int(ProjectSettings.get_setting("steam/initialization/app_id", 0)) == (4671300 if expected_demo else 4671270), "Export must use the intended Steam app ID")
+        _check(str(ProjectSettings.get_setting("application/config/name", "")) == "Data Breach Inc.: Hacking Incremental", "Export must contain the new title")
+        _check(str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-review.1", "Export must contain the new analytics cohort")
+        _check(not OS.has_feature("editor"), "Release validation must run in the exported executable")
     var util := root.get_node("Util")
     util.set_active_game_id(util.ACTIVE_GAME_OPEN_PIT)
     var owner_node := ReadyOwner.new()
