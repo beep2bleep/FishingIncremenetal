@@ -207,11 +207,13 @@ func _draw() -> void:
     _draw_forward_shot_guide()
     _draw_ship_trail(ship_line)
     _draw_extraction_zone()
+    _draw_surface_exit_pointer()
     var rings_start_us := scene_ref.perf_probe_begin()
     _draw_power_rings(vp)
     scene_ref.perf_probe_end("ship_draw_rings", rings_start_us)
 
     draw_set_transform(Vector2.ZERO, scene_ref.get_ship_render_rotation())
+    _draw_escape_paddle(ship_line)
     draw_colored_polygon(SHIP_POINTS, ship_fill)
     for idx in range(SHIP_POINTS.size()):
         draw_line(SHIP_POINTS[idx], SHIP_POINTS[(idx + 1) % SHIP_POINTS.size()], ship_line, 2.0)
@@ -236,6 +238,21 @@ func _draw() -> void:
     _draw_side_attackers()
     _draw_side_projectiles()
     scene_ref.perf_probe_end("ship_draw", perf_start_us)
+
+func _draw_escape_paddle(ship_line: Color) -> void:
+    var center_y: float = -scene_ref.ESCAPE_PADDLE_DISTANCE
+    var half_width: float = scene_ref.ESCAPE_PADDLE_HALF_WIDTH
+    var depth: float = scene_ref.ESCAPE_PADDLE_DEPTH
+    var paddle_rect := Rect2(Vector2(-half_width, center_y - depth * 0.5), Vector2(half_width * 2.0, depth))
+    var pulse := 0.5 + 0.5 * sin(scene_ref.ship_glow_phase * 6.0)
+    draw_rect(paddle_rect.grow(5.0), Color(0.12, 0.9, 1.25, 0.08 + pulse * 0.05), true)
+    draw_rect(paddle_rect, Color(0.025, 0.12, 0.18, 1.0), true)
+    draw_rect(paddle_rect, Color(0.34, 1.45, 1.9, 0.96), false, 2.5)
+    draw_line(Vector2(-half_width + 5.0, center_y - 1.0), Vector2(half_width - 5.0, center_y - 1.0), Color(0.82, 1.8, 2.2, 0.9), 2.0)
+    draw_circle(Vector2(-half_width, center_y), depth * 0.6, Color(0.34, 1.45, 1.9, 0.9))
+    draw_circle(Vector2(half_width, center_y), depth * 0.6, Color(0.34, 1.45, 1.9, 0.9))
+    draw_line(Vector2(-10.0, -15.0), Vector2(-24.0, center_y + depth * 0.5), Color(ship_line.r, ship_line.g, ship_line.b, 0.82), 2.0)
+    draw_line(Vector2(10.0, -15.0), Vector2(24.0, center_y + depth * 0.5), Color(ship_line.r, ship_line.g, ship_line.b, 0.82), 2.0)
 
 func _draw_barrier_count_number() -> void:
     var barrier_text := str(scene_ref.barriers_left)
@@ -275,6 +292,27 @@ func _draw_extraction_zone() -> void:
             Color(0.7, 2.4, 1.1, 1.0),
             12.0
         )
+
+func _draw_surface_exit_pointer() -> void:
+    if scene_ref.extracting or scene_ref.planet_radius_cells <= 0:
+        return
+    var outward := scene_ref.ship_pos - scene_ref.planet_center
+    if outward.length_squared() <= 0.001:
+        outward = scene_ref._get_forward_direction()
+    outward = outward.normalized()
+    var side := outward.orthogonal()
+    var anchor := outward * 105.0
+    var pulse := 0.5 + 0.5 * sin(scene_ref.ship_glow_phase * 4.0)
+    var color := Color(0.45, 1.8, 0.82, 0.72 + pulse * 0.2)
+    draw_line(outward * 54.0, outward * 92.0, Color(color.r, color.g, color.b, 0.42), 2.0)
+    for offset in [0.0, 11.0]:
+        var chevron_center: Vector2 = anchor + outward * float(offset)
+        draw_line(chevron_center - outward * 9.0 + side * 8.0, chevron_center, color, 3.0)
+        draw_line(chevron_center - outward * 9.0 - side * 8.0, chevron_center, color, 3.0)
+    var remaining_cells := maxi(0, int(ceil((float(scene_ref.planet_radius_cells) * scene_ref.BLOCK_SIZE - scene_ref.ship_pos.length()) / scene_ref.BLOCK_SIZE)))
+    var label := "SURFACE EXIT  %d CELLS" % remaining_cells
+    var label_pos := anchor + side * 14.0 - outward * 5.0
+    draw_string(ThemeDB.fallback_font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.62, 2.0, 0.98, 0.94))
 
 func _is_extraction_zone_visible() -> bool:
     return scene_ref.should_render_extraction_zone()

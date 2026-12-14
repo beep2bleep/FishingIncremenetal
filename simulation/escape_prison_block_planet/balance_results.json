@@ -1,0 +1,50 @@
+{
+  "seed": 8172026,
+  "runs": 4000,
+  "model": "four upgrade segments per ring; persistent steering skill; per-ring routing and special-ball variance",
+  "demo_target": "35-45 minutes, median near 40",
+  "full_target": "120-180 minutes",
+  "demo": {
+    "p10_minutes": 35.89,
+    "median_minutes": 39.61,
+    "mean_minutes": 39.76,
+    "p90_minutes": 43.79
+  },
+  "full_game": {
+    "p10_minutes": 137.32,
+    "median_minutes": 151.13,
+    "mean_minutes": 151.55,
+    "p90_minutes": 166.3
+  },
+  "rings": [
+    {
+      "p10_minutes": 35.89,
+      "median_minutes": 39.61,
+      "mean_minutes": 39.76,
+      "p90_minutes": 43.79
+    },
+    {
+      "p10_minutes": 24.55,
+      "median_minutes": 27.09,
+      "mean_minutes": 27.2,
+      "p90_minutes": 29.98
+    },
+    {
+      "p10_minutes": 30.92,
+      "median_minutes": 34.15,
+      "mean_minutes": 34.25,
+      "p90_minutes": 37.7
+    },
+    {
+      "p10_minutes": 38.24,
+      "median_minutes": 42.16,
+      "mean_minutes": 42.31,
+      "p90_minutes": 46.66
+    }
+  ],
+  "passes": {
+    "demo_median": true,
+    "full_p10": true,
+    "full_p90": true
+  }
+}

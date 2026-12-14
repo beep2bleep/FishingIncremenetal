@@ -1,6 +1,6 @@
 extends "res://Main Menu.gd"
 
-const SAVE_PATH := "user://open_pit_empire_save_v1.json"
+const SAVE_PATH := "user://open_pit_empire_save_v3.json"
 const STARFIELD_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireStarfield.gd")
 const MENU_GAME_IMAGE := preload("res://Games/OpenPitEmpire/Art/event-header-1920x622 - Copy - Copy.png")
 
@@ -10,22 +10,22 @@ func _ready() -> void:
 	_install_open_pit_empire_menu_image()
 
 func get_main_title_translation_key() -> String:
-    return "OPEN PIT EMPIRE"
+	return "ESCAPE THE PRISON BLOCK PLANET"
 
 func _start_open_pit_flow(load_saved_run: bool) -> void:
-    Global.ensure_default_game_mode_data()
-    Global.new_game()
-    Global.start_in_upgrade_scene = true
-    Global.load_saved_run = load_saved_run
-    SceneChanger.change_to_new_scene(Util.get_upgrade_scene_path(), null, 0.2)
+	Global.ensure_default_game_mode_data()
+	Global.new_game()
+	Global.start_in_upgrade_scene = true
+	Global.load_saved_run = load_saved_run
+	SceneChanger.change_to_new_scene(Util.get_upgrade_scene_path(), null, 0.2)
 
 func _on_contiunue_old_game_pressed() -> void:
-    _start_open_pit_flow(true)
+	_start_open_pit_flow(true)
 
 func _on_play_pressed() -> void:
-    if FileAccess.file_exists(SAVE_PATH):
-        DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-    _start_open_pit_flow(false)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_start_open_pit_flow(false)
 
 func _install_open_pit_empire_backdrop() -> void:
 	var background_layer := get_node_or_null("CanvasLayer2")

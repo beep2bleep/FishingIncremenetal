@@ -110,12 +110,14 @@ func get_configured_start_scene_path() -> String:
     return get_direct_launch_scene_path()
 
 func should_start_in_upgrade_scene_from_configuration() -> bool:
-    return not is_all_high_level_mode_active()
+    return not is_all_high_level_mode_active() and get_start_screen_id() == START_SCREEN_UPGRADES
 
 func get_game_hub_scene_path() -> String:
     return PATH_GAME_LAUNCHER
 
 func get_direct_launch_scene_path() -> String:
+    if get_start_screen_id() == START_SCREEN_MENU:
+        return get_main_menu_scene_path()
     if is_mining_game_active() or is_open_pit_game_active() or is_open_pit_orbit_game_active() or is_red_sky_game_active() or is_turkey_game_active() or is_reel_into_darkness_game_active():
         return get_upgrade_scene_path()
     return get_main_scene_path()

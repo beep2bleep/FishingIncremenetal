@@ -22,6 +22,7 @@ var _skip_first_purchase := false
 var _demo_override := ""
 var _start_sortie_index := 0
 var _resume_checkpoint_path := ""
+var _midrun_screenshot_path := ""
 var _exit_code := 0
 var _backup_dir := "user://open_pit_empire_validation_save_backup"
 var _validation_id := ""
@@ -124,6 +125,8 @@ func _parse_args() -> void:
             _start_sortie_index = maxi(0, int(arg.trim_prefix("--start-sortie-index=")))
         elif arg.begins_with("--resume-checkpoint="):
             _resume_checkpoint_path = arg.trim_prefix("--resume-checkpoint=").strip_edges()
+        elif arg.begins_with("--midrun-screenshot="):
+            _midrun_screenshot_path = arg.trim_prefix("--midrun-screenshot=").strip_edges()
     if _modes.is_empty():
         _modes = DEFAULT_MODES.duplicate()
 
@@ -180,7 +183,7 @@ func _run_mode(mode: String) -> Dictionary:
         if _should_save_perf_data_for_mode(mode):
             _append_json_line(_perf_jsonl_path, _build_perf_record(run_record))
         _append_json_line(_run_summary_jsonl_path, _build_balance_record(run_record))
-        print("[OpenPitValidation] mode=%s sortie=%d auto=%s return=%s cargo=%d/%d fuel=%.1f/%.1fs money=%d xp=%d cores=%d clear=%.3f remaining=%s live_remaining=%s boss=%s bought=%d drones=%d/t%d drone_nodes=%d drone_cargo=%d+%d/%d" % [
+        print("[OpenPitValidation] mode=%s sortie=%d auto=%s return=%s cargo=%d/%d fuel=%.1f/%.1fs money=%d xp=%d cores=%d clear=%.3f impacts=%d damage=%.1f ball_breaks=%d peak_balls=%d rings=%d ball_dist=%.1f viewport=%.0fx%.0f remaining=%s live_remaining=%s boss=%s bought=%d drones=%d/t%d drone_nodes=%d drone_cargo=%d+%d/%d" % [
             mode,
             sortie_index + 1,
             str(run_record.get("autopilot_sortie_mode", "")),
@@ -193,6 +196,14 @@ func _run_mode(mode: String) -> Dictionary:
             int(data_after.get("xp_currency", 0)),
             int(data_after.get("core_currency", 0)),
             float(run_record.get("persistent_clear", 0.0)),
+            int(run_summary.get("ball_impacts", 0)),
+            float(run_summary.get("ball_damage", 0.0)),
+            int(run_summary.get("ball_blocks_broken", 0)),
+            int(run_summary.get("peak_ball_count", 0)),
+            int(run_summary.get("rings_reached", 0)),
+            float(run_summary.get("first_ball_distance", 0.0)),
+            float(run_summary.get("viewport_width", 0.0)),
+            float(run_summary.get("viewport_height", 0.0)),
             _format_layer_block_counts(run_record.get("remaining_layer_block_counts", {})),
             _format_layer_block_counts(run_record.get("live_remaining_layer_block_counts", {})),
             str(bool(data_after.get("boss_defeated", false))),
@@ -283,7 +294,7 @@ func _run_mode_sequence(sequence: Array[Dictionary]) -> Dictionary:
             if _should_save_perf_data_for_mode(mode):
                 _append_json_line(_perf_jsonl_path, _build_perf_record(run_record))
             _append_json_line(_run_summary_jsonl_path, _build_balance_record(run_record))
-            print("[OpenPitValidation] sequence sortie=%d/%d mode=%s segment_run=%d/%d auto=%s return=%s cargo=%d/%d fuel=%.1f/%.1fs money=%d xp=%d cores=%d clear=%.3f remaining=%s live_remaining=%s boss=%s bought=%d drones=%d/t%d drone_nodes=%d drone_cargo=%d+%d/%d auto_buy=\"%s\"" % [
+            print("[OpenPitValidation] sequence sortie=%d/%d mode=%s segment_run=%d/%d auto=%s return=%s cargo=%d/%d fuel=%.1f/%.1fs money=%d xp=%d cores=%d clear=%.3f impacts=%d damage=%.1f ball_breaks=%d peak_balls=%d rings=%d remaining=%s live_remaining=%s boss=%s bought=%d drones=%d/t%d drone_nodes=%d drone_cargo=%d+%d/%d auto_buy=\"%s\"" % [
                 global_sortie_index + 1,
                 planned_total,
                 mode,
@@ -299,6 +310,11 @@ func _run_mode_sequence(sequence: Array[Dictionary]) -> Dictionary:
                 int(data_after.get("xp_currency", 0)),
                 int(data_after.get("core_currency", 0)),
                 float(run_record.get("persistent_clear", 0.0)),
+                int(run_summary.get("ball_impacts", 0)),
+                float(run_summary.get("ball_damage", 0.0)),
+                int(run_summary.get("ball_blocks_broken", 0)),
+                int(run_summary.get("peak_ball_count", 0)),
+                int(run_summary.get("rings_reached", 0)),
                 _format_layer_block_counts(run_record.get("remaining_layer_block_counts", {})),
                 _format_layer_block_counts(run_record.get("live_remaining_layer_block_counts", {})),
                 str(bool(data_after.get("boss_defeated", false))),
@@ -341,6 +357,9 @@ func _run_mode_sequence(sequence: Array[Dictionary]) -> Dictionary:
     }
 
 func _run_one_sortie(mode: String, sortie_index: int) -> Dictionary:
+    var viewport_width := int(ProjectSettings.get_setting("display/window/size/viewport_width", 1920))
+    var viewport_height := int(ProjectSettings.get_setting("display/window/size/viewport_height", 1080))
+    get_tree().root.size = Vector2i(maxi(1, viewport_width), maxi(1, viewport_height))
     var scene = MAIN_SCENE.instantiate()
     scene.validation_rng_seed = BASE_SEED + sortie_index
     scene.validation_autopilot_mode = mode
@@ -348,10 +367,44 @@ func _run_one_sortie(mode: String, sortie_index: int) -> Dictionary:
     var wall_started_msec := Time.get_ticks_msec()
     get_tree().root.add_child(scene)
     await get_tree().process_frame
+    if _midrun_screenshot_path != "":
+        scene.editor_debug_preview_release_hud = true
+        scene._apply_release_hud_visibility(true)
     var frames := 0
+    var midrun_screenshot_saved := false
     while not bool(scene.run_finished):
         frames += 1
         await get_tree().process_frame
+        if not midrun_screenshot_saved and _midrun_screenshot_path != "":
+            var run_time := maxf(1.0, float(scene.runtime_stats.get("run_time", 30.0)))
+            if float(scene.time_left) <= run_time * 0.5:
+                var restore_no_render := bool(scene.autopilot_no_render_enabled)
+                if restore_no_render:
+                    scene._set_autopilot_no_render_enabled(false)
+                    if scene.camera != null:
+                        scene.camera.zoom = Vector2.ONE * 1.2
+                    scene.render_detail_mode = scene.RenderDetailMode.ULTRA
+                    scene.planet_outline_radius_cells = scene.PLANET_OUTLINE_RADIUS_MIN
+                    if scene.planet_renderer != null:
+                        scene.planet_renderer.mark_dirty(true, "validation_screenshot")
+                    if scene.ship_renderer != null:
+                        scene.ship_renderer.queue_redraw()
+                    if scene.escape_ball_renderer != null:
+                        scene.escape_ball_renderer.queue_redraw()
+                    await get_tree().process_frame
+                    await get_tree().process_frame
+                await RenderingServer.frame_post_draw
+                var screenshot := get_viewport().get_texture().get_image()
+                var screenshot_global_path := _global_path(_midrun_screenshot_path)
+                DirAccess.make_dir_recursive_absolute(screenshot_global_path.get_base_dir())
+                var screenshot_error := screenshot.save_png(screenshot_global_path)
+                if screenshot_error == OK:
+                    print("[OpenPitValidation] midrun_screenshot=%s" % screenshot_global_path)
+                else:
+                    push_error("Could not save mid-run screenshot: %s" % screenshot_global_path)
+                if restore_no_render:
+                    scene._set_autopilot_no_render_enabled(true)
+                midrun_screenshot_saved = true
     while bool(scene.summary_save_pending):
         frames += 1
         await get_tree().process_frame

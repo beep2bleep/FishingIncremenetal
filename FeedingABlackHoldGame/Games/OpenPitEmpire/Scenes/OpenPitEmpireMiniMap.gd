@@ -25,6 +25,7 @@ const GOLD_COLOR := Color(1.0, 0.55, 0.18)
 const ELECTRIC_COLOR := Color(0.25, 1.0, 0.45)
 const BLOCK_COLOR := Color(0.15, 0.2, 0.25)
 const RETURN_ZONE_COLOR := Color(0.3, 1.5, 0.5)
+const SURFACE_EXIT_COLOR := Color(0.42, 1.8, 0.74)
 
 func _ready() -> void:
     set_anchors_preset(PRESET_BOTTOM_RIGHT)
@@ -105,6 +106,12 @@ func _draw() -> void:
     var map_center := Vector2(MAP_SIZE * 0.5, MAP_SIZE * 0.5)
     if cached_texture != null:
         draw_texture(cached_texture, Vector2.ZERO)
+    var surface_exit_radius := float(scene_ref.planet_radius_cells) * _map_scale()
+    for segment in range(12):
+        var start_angle := TAU * float(segment) / 12.0 + 0.025
+        var end_angle := TAU * float(segment + 1) / 12.0 - 0.025
+        draw_arc(map_center, surface_exit_radius, start_angle, end_angle, 8, SURFACE_EXIT_COLOR, 2.5)
+    draw_string(ThemeDB.fallback_font, Vector2(map_center.x - 43.0, maxf(12.0, map_center.y - surface_exit_radius + 13.0)), "SURFACE EXIT", HORIZONTAL_ALIGNMENT_CENTER, 86.0, 10, Color(0.58, 2.0, 0.92, 0.96))
     for core in planet_data.cores:
         var cx := float(core.center.x) * _map_scale() + map_center.x
         var cy := float(core.center.y) * _map_scale() + map_center.y

@@ -1139,7 +1139,7 @@ func _refresh_demo_mode_label_visibility() -> void:
         if Util.is_mining_game_active():
             game_mode_label.text = ""
         elif Util.is_open_pit_game_active():
-            game_mode_label.text = "Data Breach Inc."
+            game_mode_label.text = "Escape the Prison Block Planet"
             game_mode_label.add_theme_color_override("font_color", Color(0.95, 0.76, 0.38, 1.0))
         elif Util.is_open_pit_orbit_game_active():
             game_mode_label.text = tr("OPEN_PIT_ORBIT")

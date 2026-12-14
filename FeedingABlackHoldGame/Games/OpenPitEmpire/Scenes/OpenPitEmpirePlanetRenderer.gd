@@ -611,6 +611,7 @@ func _draw() -> void:
         var spawn_arc_points := 24 if reduce_detail else 64
         for exit_entry in scene_ref.get_return_zone_entries():
             draw_arc(Vector2(exit_entry.get("position", scene_ref.spawn_position)), float(exit_entry.get("radius", scene_ref.return_zone_radius)), 0.0, TAU, spawn_arc_points, Color(0.3, 1.5, 0.5, 0.25), 2.0)
+        _draw_surface_escape_boundary(reduce_detail)
     if not ultra_reduce_detail:
         for ring in scene_ref.shockwave_rings:
             var radius: float = minf(float(ring.get("radius", 0.0)), LOCAL_SHOCKWAVE_VISUAL_RADIUS)
@@ -637,9 +638,32 @@ func _draw() -> void:
     _draw_ghost_debris(ultra_reduce_detail)
     if not ultra_reduce_detail:
         _draw_roaming_powerups()
-        _draw_final_funnel()
+    _draw_final_funnel()
     scene_ref.perf_probe_end("renderer_overlays", section_start_us)
     scene_ref.perf_probe_end("renderer_draw", perf_start_us)
+
+func _draw_surface_escape_boundary(reduce_detail: bool) -> void:
+    var center := scene_ref.planet_center
+    var radius := float(scene_ref.planet_radius_cells) * scene_ref.BLOCK_SIZE + scene_ref.BLOCK_SIZE * 1.5
+    var segment_count := 12
+    var line_width := 3.0 if reduce_detail else 5.0
+    for segment in range(segment_count):
+        var start_angle := TAU * float(segment) / float(segment_count) + 0.035
+        var end_angle := TAU * float(segment + 1) / float(segment_count) - 0.035
+        draw_arc(center, radius, start_angle, end_angle, 12, Color(0.28, 1.5, 0.62, 0.72), line_width)
+    for angle in [0.0, PI * 0.5, PI, PI * 1.5]:
+        var outward := Vector2.from_angle(angle)
+        var side := outward.orthogonal()
+        var tip := center + outward * (radius + 8.0)
+        var arrow := PackedVector2Array([
+            tip + outward * 18.0,
+            tip - outward * 8.0 + side * 11.0,
+            tip - outward * 8.0 - side * 11.0,
+        ])
+        draw_colored_polygon(arrow, Color(0.48, 2.0, 0.85, 0.9))
+    if not reduce_detail:
+        var label_pos := center + Vector2(-72.0, -radius - 34.0)
+        draw_string(ThemeDB.fallback_font, label_pos, "SURFACE EXIT", HORIZONTAL_ALIGNMENT_CENTER, 144.0, 18, Color(0.58, 2.0, 0.92, 0.96))
 
 func _draw_background_stars(compact: bool = false, ultra_compact: bool = false) -> void:
     var canvas_transform := get_canvas_transform()
@@ -1606,31 +1630,13 @@ func _draw_core_health_bars(ultra_compact: bool = false) -> void:
 func _draw_pit_shell(visible_grid_min: Vector2i, visible_grid_max: Vector2i) -> void:
     if scene_ref == null or scene_ref.planet_data == null:
         return
-    var start_y := maxi(visible_grid_min.y - 4, scene_ref.planet_data.get_upper_wall_top_y())
-    var end_y := mini(visible_grid_max.y + 4, scene_ref.planet_data.PIT_BOTTOM_Y)
-    if end_y < start_y:
-        return
-    var left_points := PackedVector2Array()
-    var right_points := PackedVector2Array()
-    for y in range(start_y, end_y + 1):
-        var left_x: int = scene_ref.planet_data.get_left_wall_x(y)
-        var right_x: int = scene_ref.planet_data.get_right_wall_x(y)
-        left_points.append(scene_ref.grid_to_world(Vector2i(left_x, y)))
-        right_points.append(scene_ref.grid_to_world(Vector2i(right_x, y)))
-    if left_points.size() >= 2:
-        for idx in range(left_points.size() - 1):
-            var a := left_points[idx]
-            var b := left_points[idx + 1]
-            draw_line(a + Vector2(-64.0, 0.0), a, PIT_WALL_SHADOW, 42.0)
-            draw_line(a, b, PIT_WALL_EDGE, 12.0)
-            draw_line(a + Vector2(-28.0, 0.0), b + Vector2(-28.0, 0.0), Color(PIT_GLOW.r, PIT_GLOW.g, PIT_GLOW.b, 0.42), 24.0)
-    if right_points.size() >= 2:
-        for idx in range(right_points.size() - 1):
-            var a := right_points[idx]
-            var b := right_points[idx + 1]
-            draw_line(a + Vector2(64.0, 0.0), a, PIT_WALL_SHADOW, 42.0)
-            draw_line(a, b, PIT_WALL_EDGE, 12.0)
-            draw_line(a + Vector2(28.0, 0.0), b + Vector2(28.0, 0.0), Color(PIT_GLOW.r, PIT_GLOW.g, PIT_GLOW.b, 0.42), 24.0)
+    var center := scene_ref.grid_to_world(Vector2i.ZERO)
+    var outer_radius := float(scene_ref.planet_data.PLANET_RADIUS_CELLS) * scene_ref.BLOCK_SIZE
+    var safe_radius := float(scene_ref.planet_data.SAFE_CORE_RADIUS_CELLS) * scene_ref.BLOCK_SIZE
+    draw_arc(center, safe_radius, 0.0, TAU, 192, Color(0.35, 0.9, 1.0, 0.42), 6.0)
+    draw_arc(center, safe_radius + 12.0, 0.0, TAU, 192, Color(0.35, 0.9, 1.0, 0.12), 20.0)
+    draw_arc(center, outer_radius, 0.0, TAU, 256, PIT_WALL_EDGE, 8.0)
+    draw_arc(center, outer_radius + 18.0, 0.0, TAU, 256, Color(PIT_GLOW.r, PIT_GLOW.g, PIT_GLOW.b, 0.22), 26.0)
 
 func _draw_core_shields(ultra_compact: bool = false) -> void:
     if scene_ref == null or scene_ref.planet_data == null:

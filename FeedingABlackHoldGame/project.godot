@@ -14,10 +14,10 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Data Breach Inc."
+config/name="Escape the Prison Block Planet"
 run/main_scene="res://Core/Boot/AppBootstrap.tscn"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="Data Breach Inc."
+config/custom_user_dir_name="Escape the Prison Block Planet"
 config/features=PackedStringArray("4.6", "Forward Plus")
 run/max_fps=60
 boot_splash/bg_color=Color(0.3234, 0.3234, 0.33, 1)
@@ -59,7 +59,7 @@ mouse_cursor/custom_image="uid://dn32a26n8jhcq"
 
 [dotnet]
 
-project/assembly_name="Data Breach Inc."
+project/assembly_name="Escape the Prison Block Planet"
 
 [editor_overrides]
 
@@ -83,8 +83,8 @@ Demo=false
 DemoWishlistUrl="https://store.steampowered.com/app/4671270/Data_Breach_Inc/"
 ShowAllModesInBuild=true
 DataBreachIncMode=true
-ActiveGame="vanguard"
-HighLevelMode="all"
+ActiveGame="openpit"
+HighLevelMode="openpit"
 StartScreen="menu"
 mining_demo_max_group=3
 red_sky_demo_max_meta_step=3

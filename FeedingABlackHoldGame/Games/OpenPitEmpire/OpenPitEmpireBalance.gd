@@ -8,6 +8,8 @@ const DEMO_PROJECT_SETTING := "global/Demo"
 const DEMO_CASH_LOCK_START_ID := "mirror_saws"
 const DEMO_XP_LOCK_START_ID := "graveyard_index"
 const DEMO_MINEABLE_MAX_LAYER := 2
+const BASE_BALL_SPEED := 90.0
+const ESCAPE_RUN_TIME_SCALE := 1.55
 const XP_PREFIX := "xp:"
 const CORE_PREFIX := "core:"
 const XP_ORDER := [
@@ -338,53 +340,53 @@ const UPGRADE_DEPENDENCY_OVERRIDES := {
 }
 
 const RAW_NODE_DATA := {
-    "laser_cutter": {"base_cost": 8, "cost_mult": 2.40, "max_level": 10, "phase": 1, "label": "Laser Cutter", "summary": "+4 laser damage per level.", "icon": "L", "effects": {"damage_flat": 4.0}},
-    "cargo_racks": {"base_cost": 14, "cost_mult": 2.20, "max_level": 9, "phase": 1, "label": "Cargo Racks", "summary": "+42 cargo capacity per level.", "icon": "C", "effects": {"cargo_expand": 42.0}},
-    "fuel_cells": {"base_cost": 14, "cost_mult": 2.25, "max_level": 8, "phase": 1, "label": "Fuel Cells", "summary": "+5 seconds of run time and +20 move speed per level.", "icon": "F", "effects": {"fuel_expand": 5.0, "speed": 20.0}},
-    "survey_drone": {"base_cost": 1400, "cost_mult": 1.0, "max_level": 1, "phase": 1, "label": "Survey Drone", "summary": "Launch one autonomous mining drone. Drone fleet starts at 25% rig speed, 12.5% rig cargo, and 12.5% rig damage.", "icon": "D", "effects": {"mining_drone_add": 1, "mining_drone_tier": 1}},
+    "laser_cutter": {"base_cost": 8, "cost_mult": 2.40, "max_level": 10, "phase": 1, "label": "Impact Core", "summary": "+4 ball impact damage per level.", "icon": "I", "effects": {"damage_flat": 4.0, "ball_damage": 0.06}},
+    "cargo_racks": {"base_cost": 14, "cost_mult": 2.20, "max_level": 9, "phase": 1, "label": "Ball Rack", "summary": "Adds a ball every 3 raw levels and expands scrap capacity.", "icon": "B", "effects": {"cargo_expand": 42.0, "ball_add_fraction": 0.34}},
+    "fuel_cells": {"base_cost": 14, "cost_mult": 2.25, "max_level": 8, "phase": 1, "label": "Escape Thrusters", "summary": "+8 seconds and +20 movement speed per level.", "icon": "T", "effects": {"fuel_expand": 5.0, "speed": 20.0}},
+    "survey_drone": {"base_cost": 1400, "cost_mult": 1.0, "max_level": 1, "phase": 1, "label": "Splitter Ball", "summary": "Adds a 7% chance for an obvious magenta splitter ball.", "icon": "S", "effects": {"splitter_chance": 0.07}},
     "auto_salvage": {"base_cost": 95, "cost_mult": 1.0, "max_level": 1, "phase": 3, "label": "Auto Salvage", "summary": "Automatically collects mined cash instantly with no world pickups.", "icon": "A", "effects": {"instant_collect": true}},
     "minimap": {"base_cost": 5, "cost_mult": 1.0, "max_level": 1, "phase": 1, "label": "Minimap", "summary": "Unlock the pit minimap during runs.", "icon": "M", "effects": {"minimap_unlock": true}},
-    "rapid_cycle": {"base_cost": 28, "cost_mult": 2.30, "max_level": 9, "phase": 1, "label": "Rapid Cycle", "summary": "-0.05 attack interval per level.", "icon": "R", "effects": {"fire_rate": -0.05}},
+    "rapid_cycle": {"base_cost": 28, "cost_mult": 2.30, "max_level": 9, "phase": 1, "label": "Kinetic Bearings", "summary": "+7% ball movement speed per level.", "icon": "K", "effects": {"ball_speed": 0.07}},
     "ore_appraisal": {"base_cost": 38, "cost_mult": 2.30, "max_level": 9, "phase": 1, "label": "Ore Appraisal", "summary": "+3 payout per mined block per level.", "icon": "$", "effects": {"resource_flat": 3.0}},
     "barrier_mesh": {"base_cost": 140, "cost_mult": 2.00, "max_level": 6, "phase": 2, "label": "Barrier Mesh", "summary": "+1 barrier per level. Buying any phase-2 node unlocks Empire Layer 2 runs after clearing the first layer.", "icon": "B", "effects": {"barrier": 1}},
-    "shock_bits": {"base_cost": 190, "cost_mult": 1.92, "max_level": 8, "phase": 2, "label": "Exploit Bits", "summary": "+5 damage per level, unlock packet bursts, and extend exploit reach.", "icon": "X", "effects": {"damage_flat": 5.0, "electric_unlock": true, "electric_range": 1}},
-    "breach_drones": {"base_cost": 260, "cost_mult": 1.96, "max_level": 8, "phase": 2, "label": "Breach Drones", "summary": "Unlock drones; each level adds a drone and improves drone damage.", "icon": "D", "effects": {"drone_unlock": true, "drone_add": 1, "drone_damage_up": 4.0}},
-    "tunnel_drone": {"base_cost": 4200, "cost_mult": 1.0, "max_level": 1, "phase": 2, "label": "Tunnel Drone", "summary": "Adds another autonomous mining drone and improves the fleet toward 33% rig speed, 16.7% rig cargo, and 16.7% rig damage.", "icon": "D", "effects": {"mining_drone_add": 1, "mining_drone_tier": 1}},
-    "drone_frenzy_link": {"base_cost": 8500, "cost_mult": 1.0, "max_level": 1, "phase": 2, "label": "Drone Frenzy Link", "summary": "Touching mining drones with the ship or player laser triggers a 5s frenzy: 2x drone speed and 2x mining efficiency.", "icon": "F", "effects": {"mining_drone_frenzy_unlock": true, "mining_drone_frenzy_speed_bonus": 1.0, "mining_drone_frenzy_efficiency_bonus": 1.0}},
+    "shock_bits": {"base_cost": 190, "cost_mult": 1.92, "max_level": 8, "phase": 2, "label": "Venom Capsule", "summary": "+5 impact damage and +1.5% poison-ball chance per level.", "icon": "P", "effects": {"damage_flat": 5.0, "poison_chance": 0.015, "poison_damage": 0.12}},
+    "breach_drones": {"base_cost": 260, "cost_mult": 1.96, "max_level": 8, "phase": 2, "label": "Crusher Ball", "summary": "+1.25% orange crusher-ball chance and +18% special damage per level. Crusher balls still rebound.", "icon": "P", "effects": {"pierce_chance": 0.0125, "special_damage": 0.18}},
+    "tunnel_drone": {"base_cost": 4200, "cost_mult": 1.0, "max_level": 1, "phase": 2, "label": "Second Serve", "summary": "Launch one additional permanent ball.", "icon": "+", "effects": {"ball_add": 1}},
+    "drone_frenzy_link": {"base_cost": 8500, "cost_mult": 1.0, "max_level": 1, "phase": 2, "label": "Splitter Echo", "summary": "Splitter balls create one more temporary ball and deal more special damage.", "icon": "S", "effects": {"split_children": 1.0, "special_damage": 0.3}},
     "salvage_contract": {"base_cost": 220, "cost_mult": 1.92, "max_level": 8, "phase": 2, "label": "Salvage Contract", "summary": "Keep 8% of your haul on failed runs per level.", "icon": "S", "effects": {"fuel_loss_reduce": 0.08}},
     "funnel_resonance": {"base_cost": 420, "cost_mult": 2.00, "max_level": 8, "phase": 2, "label": "Funnel Resonance", "summary": "Unlock resonance and add +0.25 resonance power per level.", "icon": "N", "effects": {"resonance_unlock": true, "resonance_enhance": 0.25}},
-    "daemon_lances": {"base_cost": 520, "cost_mult": 2.02, "max_level": 9, "phase": 2, "label": "Daemon Lances", "summary": "+10 damage to daemon cores and +18 cargo capacity per level.", "icon": "K", "effects": {"damage_flat": 10.0, "core_damage_mult": 0.06, "cargo_expand": 18.0}},
+    "daemon_lances": {"base_cost": 520, "cost_mult": 2.02, "max_level": 9, "phase": 2, "label": "Warden Cracker", "summary": "+10 ball damage and +6% damage to fighting nodes per level.", "icon": "W", "effects": {"damage_flat": 10.0, "core_damage_mult": 0.06, "special_damage": 0.08}},
     "root_breaker": {"base_cost": 980, "cost_mult": 2.05, "max_level": 9, "phase": 3, "label": "Root Breaker", "summary": "Unlock 3x daemon core damage and add +18 cargo capacity per level. Buying any phase-3 node unlocks Empire Layer 3 runs after clearing the second layer.", "icon": "X", "effects": {"core_breaker_unlock": true, "cargo_expand": 18.0}},
-    "overburn_reactors": {"base_cost": 1800, "cost_mult": 2.05, "max_level": 10, "phase": 3, "label": "Overburn Reactors", "summary": "Unlock seismic bursts and add +18 cargo capacity per level.", "icon": "O", "effects": {"shockwave_unlock": true, "shockwave_enhance": true, "cargo_expand": 18.0}},
-    "seismic_lattice": {"base_cost": 2600, "cost_mult": 2.08, "max_level": 10, "phase": 3, "label": "Seismic Lattice", "summary": "Unlock splash mining, improve seismic bursts, and add +20 cargo capacity per level.", "icon": "S", "effects": {"aoe_mining_unlock": true, "shockwave_enhance": true, "cargo_expand": 20.0}},
-    "strata_drone": {"base_cost": 36000, "cost_mult": 1.0, "max_level": 1, "phase": 3, "label": "Strata Drone", "summary": "Adds another autonomous mining drone and improves the fleet toward 42% rig speed, 20.8% rig cargo, and 20.8% rig damage.", "icon": "D", "effects": {"mining_drone_add": 1, "mining_drone_tier": 1}},
-    "drone_frenzy_thrusters": {"base_cost": 120000, "cost_mult": 1.0, "max_level": 1, "phase": 3, "label": "Frenzy Thrusters", "summary": "Improves ship- or laser-triggered frenzy to 3x drone speed, 2.5x mining efficiency, and 6.5s duration.", "icon": "F", "effects": {"mining_drone_frenzy_speed_bonus": 1.0, "mining_drone_frenzy_efficiency_bonus": 0.5, "mining_drone_frenzy_duration_bonus": 1.5}},
-    "mantle_drills": {"base_cost": 9000, "cost_mult": 2.10, "max_level": 12, "phase": 3, "label": "Mantle Drills", "summary": "+11 damage, +10 range, and +23 cargo capacity per level.", "icon": "M", "effects": {"damage_flat": 11.0, "range": 10.0, "cargo_expand": 23.0}},
-    "fault_charges": {"base_cost": 11000, "cost_mult": 2.12, "max_level": 12, "phase": 3, "label": "Fault Charges", "summary": "Unlock charged shots, add +9 damage, and +23 cargo capacity per level.", "icon": "F", "effects": {"charged_shot_unlock": true, "damage_flat": 9.0, "cargo_expand": 23.0}},
-    "void_cutters": {"base_cost": 4200, "cost_mult": 2.12, "max_level": 14, "phase": 4, "label": "Void Cutters", "summary": "+16 range, +9 damage, and +31 cargo capacity per level. Buying any phase-4 node unlocks Empire Layer 4 runs after clearing the third layer.", "icon": "V", "effects": {"range": 16.0, "damage_flat": 9.0, "cargo_expand": 31.0}},
-    "inversion_drives": {"base_cost": 5800, "cost_mult": 2.12, "max_level": 14, "phase": 4, "label": "Inversion Drives", "summary": "+40 move speed, +10 max power, and +31 cargo capacity per level.", "icon": "I", "effects": {"speed": 40.0, "power_capacity": 10.0, "cargo_expand": 31.0}},
-    "vault_pulsers": {"base_cost": 18000, "cost_mult": 2.15, "max_level": 16, "phase": 4, "label": "Power Reservoirs", "summary": "+20 max power and +36 cargo capacity per level.", "icon": "P", "effects": {"power_capacity": 20.0, "cargo_expand": 36.0}},
-    "gravity_wells": {"base_cost": 26000, "cost_mult": 2.15, "max_level": 16, "phase": 4, "label": "Power Wells", "summary": "+20% power gain, +0.2 resonance power, and +39 cargo capacity per level.", "icon": "G", "effects": {"power_gain_mult": 0.2, "resonance_enhance": 0.2, "cargo_expand": 39.0}},
+    "overburn_reactors": {"base_cost": 1800, "cost_mult": 2.05, "max_level": 10, "phase": 3, "label": "Multiball Reactor", "summary": "Adds one ball every 2 raw levels and improves splitter output.", "icon": "M", "effects": {"ball_add_fraction": 0.5, "split_children": 0.2, "cargo_expand": 18.0}},
+    "seismic_lattice": {"base_cost": 2600, "cost_mult": 2.08, "max_level": 10, "phase": 3, "label": "Toxic Wake", "summary": "Improves poison duration damage and scrap capacity per level.", "icon": "T", "effects": {"poison_damage": 0.16, "poison_chance": 0.006, "cargo_expand": 20.0}},
+    "strata_drone": {"base_cost": 36000, "cost_mult": 1.0, "max_level": 1, "phase": 3, "label": "Third Serve", "summary": "Launch one additional permanent ball.", "icon": "+", "effects": {"ball_add": 1}},
+    "drone_frenzy_thrusters": {"base_cost": 120000, "cost_mult": 1.0, "max_level": 1, "phase": 3, "label": "Ricochet Thrusters", "summary": "+20% ball speed and +75 capsule movement speed.", "icon": "R", "effects": {"ball_speed": 0.2, "speed": 75.0}},
+    "mantle_drills": {"base_cost": 9000, "cost_mult": 2.10, "max_level": 12, "phase": 3, "label": "Mantle Impacts", "summary": "+11 ball damage, +2% ball damage multiplier, and +23 scrap capacity per level.", "icon": "M", "effects": {"damage_flat": 11.0, "ball_damage": 0.02, "cargo_expand": 23.0}},
+    "fault_charges": {"base_cost": 11000, "cost_mult": 2.12, "max_level": 12, "phase": 3, "label": "Super Ball Lottery", "summary": "+1% to spawn a special ball and +9 impact damage per level.", "icon": "%", "effects": {"damage_flat": 9.0, "splitter_chance": 0.0034, "poison_chance": 0.0033, "pierce_chance": 0.0033, "cargo_expand": 23.0}},
+    "void_cutters": {"base_cost": 4200, "cost_mult": 2.12, "max_level": 14, "phase": 4, "label": "Crusher Tuning", "summary": "+1% crusher-ball chance, +9 ball damage, and +31 scrap capacity per level.", "icon": "V", "effects": {"pierce_chance": 0.01, "damage_flat": 9.0, "cargo_expand": 31.0}},
+    "inversion_drives": {"base_cost": 5800, "cost_mult": 2.12, "max_level": 14, "phase": 4, "label": "Reverse Thrusters", "summary": "+40 forward/backward movement speed and +5% ball speed per level.", "icon": "R", "effects": {"speed": 40.0, "ball_speed": 0.05, "power_capacity": 10.0, "cargo_expand": 31.0}},
+    "vault_pulsers": {"base_cost": 18000, "cost_mult": 2.15, "max_level": 16, "phase": 4, "label": "Overflow Rack", "summary": "Adds a permanent ball every 4 raw levels and +36 scrap capacity per level.", "icon": "+", "effects": {"ball_add_fraction": 0.25, "cargo_expand": 36.0}},
+    "gravity_wells": {"base_cost": 26000, "cost_mult": 2.15, "max_level": 16, "phase": 4, "label": "Spin Bearings", "summary": "+6% ball speed, +4% special-ball damage, and +39 scrap capacity per level.", "icon": "G", "effects": {"ball_speed": 0.06, "special_damage": 0.04, "cargo_expand": 39.0}},
     "abyssal_rigs": {"base_cost": 42000, "cost_mult": 2.18, "max_level": 18, "phase": 4, "label": "Abyssal Rigs", "summary": "+46 cargo capacity and +8 payout per level.", "icon": "A", "effects": {"cargo_expand": 46.0, "resource_flat": 8.0}},
-    "core_mining_drone": {"base_cost": 980000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Core Mining Drone", "summary": "Adds the fourth autonomous mining drone. Fleet caps at 50% rig speed, 25% rig cargo, and 25% rig damage.", "icon": "D", "effects": {"mining_drone_add": 1, "mining_drone_tier": 1}},
-    "drone_frenzy_harvesters": {"base_cost": 1800000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Frenzy Harvesters", "summary": "Improves ship- or laser-triggered frenzy to 4x drone speed, 3x mining efficiency, and 8s duration.", "icon": "F", "effects": {"mining_drone_frenzy_speed_bonus": 1.0, "mining_drone_frenzy_efficiency_bonus": 0.5, "mining_drone_frenzy_duration_bonus": 1.5}},
-    "drone_split_lasers": {"base_cost": 2400000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Split Mining Optics", "summary": "Mining drones fire two mining lasers per attack when a second nearby target is available.", "icon": "L", "effects": {"mining_drone_lasers": 1}},
+    "core_mining_drone": {"base_cost": 980000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Fourth Serve", "summary": "Launch one additional permanent ball.", "icon": "+", "effects": {"ball_add": 1}},
+    "drone_frenzy_harvesters": {"base_cost": 1800000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Splitter Harvest", "summary": "Splitter balls create another child and gain +50% special damage.", "icon": "S", "effects": {"split_children": 1.0, "special_damage": 0.5}},
+    "drone_split_lasers": {"base_cost": 2400000, "cost_mult": 1.0, "max_level": 1, "phase": 4, "label": "Prismatic Split", "summary": "+5% splitter chance and one extra split child.", "icon": "S", "effects": {"splitter_chance": 0.05, "split_children": 1.0}},
     "mirror_saws": {"base_cost": 62000, "cost_mult": 2.18, "max_level": 18, "phase": 5, "label": "Mirror Saws", "summary": "Unlock crits, add +15 damage, and +50 cargo capacity per level. Buying any phase-5 node unlocks Empire Layer 5 runs after clearing the fourth layer.", "icon": "M", "effects": {"critical_unlock": true, "damage_flat": 15.0, "cargo_expand": 50.0}},
-    "fault_harpoons": {"base_cost": 92000, "cost_mult": 2.20, "max_level": 18, "phase": 5, "label": "Fault Harpoons", "summary": "Unlock chain lightning and add +1 chain depth per level.", "icon": "H", "effects": {"chain_lightning_unlock": true, "electric_chain": 1}},
-    "null_borers": {"base_cost": 138000, "cost_mult": 2.22, "max_level": 4, "phase": 5, "label": "Null Borers", "summary": "+18 damage, +1 multi-target, and deeper electric chains per level. Multi-target lasers cap at 5.", "icon": "N", "effects": {"damage_flat": 18.0, "multi_laser": 1, "electric_chain": 1}},
+    "fault_harpoons": {"base_cost": 92000, "cost_mult": 2.20, "max_level": 18, "phase": 5, "label": "Venom Pressure", "summary": "+0.8% poison chance and stronger damage over time per level.", "icon": "V", "effects": {"poison_chance": 0.008, "poison_damage": 0.2}},
+    "null_borers": {"base_cost": 138000, "cost_mult": 2.22, "max_level": 4, "phase": 5, "label": "Crusher Swarm", "summary": "+18 damage, +1 permanent ball, and stronger orange crusher balls per level.", "icon": "B", "effects": {"damage_flat": 18.0, "ball_add": 1, "special_damage": 0.35}},
     "ash_crowns": {"base_cost": 220000, "cost_mult": 2.24, "max_level": 20, "phase": 5, "label": "Ash Crowns", "summary": "Late inversion crown: boosts payout and power gain.", "icon": "A", "effects": {"resource_flat": 12.0, "power_gain_mult": 0.18}},
-    "drone_frenzy_matrix": {"base_cost": 6200000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Frenzy Matrix", "summary": "Caps ship- or laser-triggered frenzy at 5x drone speed, 4x mining efficiency, and 10s duration.", "icon": "F", "effects": {"mining_drone_frenzy_speed_bonus": 1.0, "mining_drone_frenzy_efficiency_bonus": 1.0, "mining_drone_frenzy_duration_bonus": 2.0}},
-    "mining_speed_servos": {"base_cost": 480000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Mining Servo Tune", "summary": "+10% mining speed.", "icon": "S", "effects": {"mining_speed_mult": 0.10}},
-    "mining_speed_coolant": {"base_cost": 1400000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Mining Coolant Loop", "summary": "+10% mining speed.", "icon": "C", "effects": {"mining_speed_mult": 0.10}},
-    "mining_speed_overdrive": {"base_cost": 4200000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Mining Overdrive Bus", "summary": "+10% mining speed.", "icon": "O", "effects": {"mining_speed_mult": 0.10}},
+    "drone_frenzy_matrix": {"base_cost": 6200000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Super Ball Matrix", "summary": "+4% chance for each special ball type and +75% special damage.", "icon": "%", "effects": {"splitter_chance": 0.04, "poison_chance": 0.04, "pierce_chance": 0.04, "special_damage": 0.75}},
+    "mining_speed_servos": {"base_cost": 480000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Kinetic Servo Tune", "summary": "+10% ball speed.", "icon": "S", "effects": {"ball_speed": 0.10}},
+    "mining_speed_coolant": {"base_cost": 1400000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Bearing Coolant", "summary": "+10% ball speed.", "icon": "C", "effects": {"ball_speed": 0.10}},
+    "mining_speed_overdrive": {"base_cost": 4200000, "cost_mult": 1.0, "max_level": 1, "phase": 5, "label": "Ricochet Overdrive", "summary": "+15% ball speed and +20% impact damage.", "icon": "O", "effects": {"ball_speed": 0.15, "ball_damage": 0.20}},
 }
 
 const LAYER_DATA := [
-    {"name": "Proxy Cache", "value": 4, "health": 24.0, "color": Color(0.16, 0.21, 0.29, 1.0), "accent": Color(0.52, 0.74, 0.98, 1.0)},
-    {"name": "Cipher Depths", "value": 14, "health": 68.0, "color": Color(0.22, 0.28, 0.24, 1.0), "accent": Color(0.25, 0.9, 0.72, 1.0)},
-    {"name": "Ghost Sector", "value": 42, "health": 168.0, "color": Color(0.3, 0.18, 0.12, 1.0), "accent": Color(0.96, 0.64, 0.24, 1.0)},
-    {"name": "Kernel Vault", "value": 110, "health": 360.0, "color": Color(0.2, 0.14, 0.28, 1.0), "accent": Color(0.84, 0.5, 1.0, 1.0)},
-    {"name": "Root Well", "value": 320, "health": 920.0, "color": Color(0.32, 0.06, 0.08, 1.0), "accent": Color(1.0, 0.36, 0.28, 1.0)},
+    {"name": "Blue Cell Ring", "value": 4, "health": 24.0, "color": Color(0.16, 0.21, 0.29, 1.0), "accent": Color(0.52, 0.74, 0.98, 1.0)},
+    {"name": "Green Guard Ring", "value": 14, "health": 68.0, "color": Color(0.22, 0.28, 0.24, 1.0), "accent": Color(0.25, 0.9, 0.72, 1.0)},
+    {"name": "Amber Labor Ring", "value": 42, "health": 168.0, "color": Color(0.3, 0.18, 0.12, 1.0), "accent": Color(0.96, 0.64, 0.24, 1.0)},
+    {"name": "Violet Lock Ring", "value": 110, "health": 360.0, "color": Color(0.2, 0.14, 0.28, 1.0), "accent": Color(0.84, 0.5, 1.0, 1.0)},
+    {"name": "Surface Kill Ring", "value": 320, "health": 920.0, "color": Color(0.32, 0.06, 0.08, 1.0), "accent": Color(1.0, 0.36, 0.28, 1.0)},
 ]
 const PHASE_COST_MULTS := {
     2: 1.75,
@@ -679,6 +681,16 @@ static func build_runtime_stats(upgrades: Dictionary, xp_upgrades: Dictionary = 
     var global_damage_mult := 1.0
     var global_resource_mult := 1.0
     var core_damage_mult := 1.0
+    var ball_add := 0
+    var ball_add_fraction := 0.0
+    var ball_speed_bonus := 0.0
+    var ball_damage_bonus := 0.0
+    var splitter_chance := 0.0
+    var poison_chance := 0.0
+    var pierce_chance := 0.0
+    var special_damage_bonus := 0.0
+    var split_children_bonus := 0.0
+    var poison_damage_bonus := 0.0
     var zone_dmg := [1.0, 1.0, 1.0, 1.0]
     var zone_res := [1.0, 1.0, 1.0, 1.0]
     var flags := {
@@ -736,6 +748,16 @@ static func build_runtime_stats(upgrades: Dictionary, xp_upgrades: Dictionary = 
                 "global_damage_mult": global_damage_mult *= pow(1.0 + float(effect_value), level)
                 "global_resource_mult": global_resource_mult *= pow(1.0 + float(effect_value), level)
                 "core_damage_mult": core_damage_mult *= pow(1.0 + float(effect_value), level)
+                "ball_add": ball_add += int(effect_value) * level
+                "ball_add_fraction": ball_add_fraction += float(effect_value) * level
+                "ball_speed": ball_speed_bonus += float(effect_value) * level
+                "ball_damage": ball_damage_bonus += float(effect_value) * level
+                "splitter_chance": splitter_chance += float(effect_value) * level
+                "poison_chance": poison_chance += float(effect_value) * level
+                "pierce_chance": pierce_chance += float(effect_value) * level
+                "special_damage": special_damage_bonus += float(effect_value) * level
+                "split_children": split_children_bonus += float(effect_value) * level
+                "poison_damage": poison_damage_bonus += float(effect_value) * level
                 "season_dmg_mult":
                     var zone_idx: int = int(effects.get("boost_zone", -1))
                     if zone_idx >= 0 and zone_idx < zone_dmg.size():
@@ -823,7 +845,7 @@ static func build_runtime_stats(upgrades: Dictionary, xp_upgrades: Dictionary = 
         "move_speed": 580.0 + speed_bonus,
         "attack_radius": 96.0 + range_bonus,
         "cargo_capacity": int(24 + cargo_bonus),
-        "run_time": (34.0 + fuel_bonus) / maxf(0.2, fuel_efficiency),
+        "run_time": ((34.0 + fuel_bonus) * ESCAPE_RUN_TIME_SCALE) / maxf(0.2, fuel_efficiency),
         "pickup_radius": 64.0 + magnet_bonus,
         "salvage_keep": salvage_keep,
         "resource_flat": resource_flat,
@@ -888,6 +910,15 @@ static func build_runtime_stats(upgrades: Dictionary, xp_upgrades: Dictionary = 
         "global_damage_mult": global_damage_mult,
         "global_resource_mult": global_resource_mult,
         "core_damage_mult": core_damage_mult,
+        "ball_count": clampi(1 + ball_add + int(floor(ball_add_fraction)), 1, 32),
+        "ball_speed": BASE_BALL_SPEED * (1.0 + ball_speed_bonus),
+        "ball_damage_mult": 1.0 + ball_damage_bonus,
+        "splitter_ball_chance": clampf(splitter_chance, 0.0, 0.35),
+        "poison_ball_chance": clampf(poison_chance, 0.0, 0.35),
+        "pierce_ball_chance": clampf(pierce_chance, 0.0, 0.35),
+        "special_ball_damage_mult": 3.0 + special_damage_bonus,
+        "split_ball_children": clampi(2 + int(floor(split_children_bonus)), 2, 5),
+        "poison_damage_mult": 0.35 + poison_damage_bonus,
         "zone_damage_mults": zone_dmg,
         "zone_resource_mults": zone_res,
     }

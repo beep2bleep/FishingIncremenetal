@@ -1,7 +1,7 @@
 extends RefCounted
 class_name OpenPitEmpireBreachChat
 
-const CHAT_TITLE := "[color=#7dd6ff]BLACK CHANNEL // SUMP-9[/color]"
+const CHAT_TITLE := "[color=#7dd6ff]ILLEGAL COMMS // CELL ZERO[/color]"
 const WINDOW_SECONDS := 10.0
 
 # Chat voice style notes:
@@ -11,22 +11,22 @@ const WINDOW_SECONDS := 10.0
 # - feralroot / field_note: sentence-case starts and standalone I, but drops a trailing period like clipped ops notes.
 # - chapelNull / lower_no_periods: lowercase, with periods converted out so the voice reads like sharp fragments.
 const FRIENDS := [
-    {"id": "mothbit", "display": "mothbit", "color": "#86ffd1", "text_case": "always_lower"},
-    {"id": "undertow", "display": "Undertow", "color": "#7cc6ff", "text_case": "proper"},
-    {"id": "saintzero", "display": "saintzero", "color": "#d8d38a", "text_case": "mixed_case"},
-    {"id": "taxhound", "display": "Taxhound", "color": "#ff9d78", "text_case": "proper"},
-    {"id": "feralroot", "display": "feralroot", "color": "#c89dff", "text_case": "field_note"},
-    {"id": "chapelNull", "display": "chapelNull", "color": "#ff7ab6", "text_case": "lower_no_periods"},
+    {"id": "mothbit", "display": "Crankshaft", "color": "#86ffd1", "text_case": "always_lower"},
+    {"id": "undertow", "display": "Luma", "color": "#7cc6ff", "text_case": "proper"},
+    {"id": "saintzero", "display": "Old Moss", "color": "#d8d38a", "text_case": "mixed_case"},
+    {"id": "taxhound", "display": "Patch", "color": "#ff9d78", "text_case": "proper"},
+    {"id": "feralroot", "display": "Rook", "color": "#c89dff", "text_case": "field_note"},
+    {"id": "chapelNull", "display": "Nix", "color": "#ff7ab6", "text_case": "lower_no_periods"},
 ]
 
 const ENEMIES := {
-    1: {"id": "GlassAudit", "display": "GlassAudit", "color": "#ff7c7c", "text_case": "proper"},
-    2: {"id": "PatentSaint", "display": "PatentSaint", "color": "#ff9580", "text_case": "proper"},
-    3: {"id": "NullMeridian", "display": "NullMeridian", "color": "#ff6f6f", "text_case": "proper"},
-    4: {"id": "CrownLedger", "display": "CrownLedger", "color": "#ff5252", "text_case": "proper"},
+    1: {"id": "GlassAudit", "display": "BLUE WARDEN", "color": "#ff7c7c", "text_case": "proper"},
+    2: {"id": "PatentSaint", "display": "GREEN WARDEN", "color": "#ff9580", "text_case": "proper"},
+    3: {"id": "NullMeridian", "display": "AMBER WARDEN", "color": "#ff6f6f", "text_case": "proper"},
+    4: {"id": "CrownLedger", "display": "VIOLET WARDEN", "color": "#ff5252", "text_case": "proper"},
 }
 
-const THREADS := [
+const LEGACY_THREADS := [
     {
         "id": "clinic",
         "lines": [
@@ -196,6 +196,59 @@ const THREADS := [
             {"speaker": "chapelNull", "text": "patch note: fixed bug where hunger persisted"},
             {"speaker": "taxhound", "text": "kiosk logs exported. this one is ugly enough for daylight."},
             {"speaker": "undertow", "text": "food thread can cool down. keep manual override notes; they will lie about intent."},
+        ],
+    },
+]
+
+const THREADS := [
+    {
+        "id": "first_bounce",
+        "lines": [
+            {"speaker": "undertow", "text": "Cell Zero confirms one ball in the launcher. One is enough to begin."},
+            {"speaker": "mothbit", "text": "keep the capsule moving and let the ball do the punching. left goes forward, right backs us out."},
+            {"speaker": "feralroot", "text": "The blue blocks are a complete ring. Pick a seam and keep feeding impacts into it"},
+            {"speaker": "chapelNull", "text": "planet-sized prison; arcade-sized solution"},
+            {"speaker": "taxhound", "text": "Scrap from every broken block is ours. If the hull fails, we still keep at least half."},
+            {"speaker": "saintzero", "text": "And every map fragment, key, and warden seal comes home. No exceptions."},
+        ],
+    },
+    {
+        "id": "special_balls",
+        "lines": [
+            {"speaker": "mothbit", "text": "magenta ball on scope. splitter. it will make friends the violent way."},
+            {"speaker": "undertow", "text": "Green is poison. Let it tag a thick block and the corrosion will keep working."},
+            {"speaker": "feralroot", "text": "Orange is the crusher. It hits like a riot ram, then obeys the same rebound math"},
+            {"speaker": "taxhound", "text": "Upgrade the spawn percentages. Rare is useful; reliable is an escape plan."},
+            {"speaker": "chapelNull", "text": "more balls; fewer prison; excellent arithmetic"},
+        ],
+    },
+    {
+        "id": "wardens",
+        "lines": [
+            {"speaker": "saintzero", "text": "Those bright clusters are not treasure. They are wardens anchored inside each ring."},
+            {"speaker": "undertow", "text": "They restore blocks, throw shockwaves, and fire through open lanes. They fight back."},
+            {"speaker": "feralroot", "text": "Break the scattered wardens before challenging the ring commander"},
+            {"speaker": "mothbit", "text": "if the screen starts drawing angry geometry, that is not decoration."},
+            {"speaker": "taxhound", "text": "Barrier charges absorb mistakes. Movement speed prevents them."},
+        ],
+    },
+    {
+        "id": "rings",
+        "lines": [
+            {"speaker": "undertow", "text": "Blue ring behind us. Green ring ahead. The planet was built inward around its prisoners."},
+            {"speaker": "saintzero", "text": "Amber held the labor decks. Violet is the final lock before open sky."},
+            {"speaker": "chapelNull", "text": "four colors; four lies about why nobody can leave"},
+            {"speaker": "feralroot", "text": "Nodes are spread around the circumference. Do not expect a straight corridor"},
+            {"speaker": "mothbit", "text": "good. straight corridors are where turrets practice."},
+        ],
+    },
+    {
+        "id": "surface",
+        "lines": [
+            {"speaker": "taxhound", "text": "Surface telemetry is real. No ceiling beyond the violet shell."},
+            {"speaker": "undertow", "text": "Punch a capsule-wide opening, then drive through it. The run ends when we clear the planet."},
+            {"speaker": "saintzero", "text": "There are people in Cell Zero who have never seen a horizon. Bring one back."},
+            {"speaker": "mothbit", "text": "open sky first. dramatic speeches after."},
         ],
     },
 ]
@@ -740,32 +793,30 @@ func _remove_active_thread(thread_id: String) -> void:
 
 func _queue_ambient_line(snapshot: Dictionary) -> void:
     var world_lines := [
-        {"speaker": "undertow", "text": "side channel check: archive stable, clinic stable, payroll watching for clawbacks."},
-        {"speaker": "taxhound", "text": "If anybody sees the soup keys spreadsheet, do not open tab seven. It has opinions."},
-        {"speaker": "feralroot", "text": "Dead mall clocks are synced. When the room says noon, it means consequences"},
-        {"speaker": "saintzero", "text": "library fund bought six more cold drives. history keeps trying to survive us."},
-        {"speaker": "chapelNull", "text": "someone labeled the safehouse extension cords by emotional risk; correct and useful"},
-        {"speaker": "mothbit", "text": "ops note: do not trust a vendor portal that says delightful onboarding."},
-        {"speaker": "feralroot", "text": "Transit desk needs toner, forms, and one person who can smile at angry software without becoming it"},
-        {"speaker": "taxhound", "text": "midnight auditor replied with just the word interesting. legally, that is thunder."},
+        {"speaker": "undertow", "text": "Ball telemetry stable. The bounce is chaotic, not random; keep steering the arena."},
+        {"speaker": "taxhound", "text": "Scrap ledger reconciled. Even a failed sortie pays half, and all non-scrap loot is secured."},
+        {"speaker": "feralroot", "text": "Warden pulses on the far side of this ring. It is rebuilding behind us"},
+        {"speaker": "saintzero", "text": "Cell Zero is listening to every impact through the floor."},
+        {"speaker": "chapelNull", "text": "orange ball hit that wall like it owed scrap, then came straight back"},
+        {"speaker": "mothbit", "text": "movement note: left forward, right reverse. do not confuse them near a shockwave."},
     ]
     var line: Dictionary = world_lines[rng.randi_range(0, world_lines.size() - 1)]
     _queue_message(str(line.get("speaker", "mothbit")), str(line.get("text", "")), 0.0)
 
 func _queue_room_intro(depth_level: int) -> void:
-    _queue_message("room", "SUMP-9 opened. Masks on. Quiet hands.", 0.0, "#7dd6ff")
-    _queue_message("undertow", _format_translated("Breach Tier %d is live. Keep side operations moving and logs clean.", [depth_level]), 1.0)
-    _queue_message("mothbit", "side board is up: clinic, payroll, water, archive, station. very relaxing crime calendar.", 2.1)
-    _queue_enemy_line(1, "Unknown signal in the shell. Probably another scavenger.", 3.2, "enemy_intro_unknown")
+    _queue_message("room", "CELL ZERO OPEN. BALL LAUNCHER ARMED.", 0.0, "#7dd6ff")
+    _queue_message("undertow", _format_translated("Escape attempt %d is live. Break outward through every colored ring.", [depth_level]), 1.0)
+    _queue_message("mothbit", "one ball at launch. buy more. bounce everything. leave a capsule-sized hole.", 2.1)
+    _queue_enemy_line(1, "Unauthorized motion at the planetary core. Return to your cell.", 3.2, "enemy_intro_unknown")
 
 func _queue_tutorial_intro() -> void:
-    _queue_system_message("OPEN_PIT_CHAT_TUTORIAL_MOVE_ATTACK", 0.0)
-    _queue_system_message("OPEN_PIT_CHAT_TUTORIAL_COLLECT_PAYLOAD", 1.4)
-    _queue_system_message("OPEN_PIT_CHAT_TUTORIAL_RETURN_HOME", 2.8)
+    _queue_message("system", "Hold LEFT MOUSE to move forward toward the cursor. Hold RIGHT MOUSE to reverse. WASD / arrows still strafe.", 0.0, "#ffd66b")
+    _queue_message("system", "Your bouncing ball deals damage on impact. White is normal; magenta splits; green poisons; orange crushes harder. Every ball rebounds.", 1.4, "#ffd66b")
+    _queue_message("system", "Break outward through the four colored prison rings. Return to Cell Zero to bank, or breach the surface to escape.", 2.8, "#ffd66b")
 
 func _queue_layer_intro(layer_depth: int, layer_name: String) -> void:
     if layer_depth <= 1:
-        _queue_unique_event("layer_%d" % layer_depth, "GlassAudit", "[b]Surface shell breached.[/b] Logging intruder.", 0.0, "#ff7c7c")
+        _queue_unique_event("layer_%d" % layer_depth, "GlassAudit", "[b]Movement in the Blue Cell Ring.</b] Prisoner, stop.", 0.0, "#ff7c7c")
         return
     _queue_unique_event("layer_%d" % layer_depth, "undertow", _format_translated("%s breached. Deeper shell, meaner accounting.", [layer_name]), 0.0)
     _queue_unique_variant_message(_friend_id(rng.randi_range(0, FRIENDS.size() - 1)), [
@@ -1084,15 +1135,15 @@ func _format_translated(template: String, args: Array) -> String:
 func _zone_name(zone: int) -> String:
     match zone:
         0:
-            return _translate("Proxy Cache")
+            return _translate("Blue Cell Ring")
         1:
-            return _translate("Cipher Depths")
+            return _translate("Green Guard Ring")
         2:
-            return _translate("Ghost Sector")
+            return _translate("Amber Labor Ring")
         3:
-            return _translate("Root Well")
+            return _translate("Violet Lock Ring")
         _:
-            return _translate("Kernel Vault")
+            return _translate("Surface Gate")
 
 func _translate(key: String) -> String:
     return TranslationServer.translate(key)

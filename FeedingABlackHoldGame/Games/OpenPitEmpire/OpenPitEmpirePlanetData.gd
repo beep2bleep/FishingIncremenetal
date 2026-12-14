@@ -7,11 +7,13 @@ signal final_core_exposed()
 signal final_core_phase_depleted(phase: int)
 
 const BLOCK_SIZE: int = 32
-const PIT_MIN_X: int = -250
-const PIT_MAX_X: int = 250
-const PIT_TOP_Y: int = -220
-const PIT_BOTTOM_Y: int = 260
-const PIT_CAP_TOP_Y: int = -248
+const PIT_MIN_X: int = -252
+const PIT_MAX_X: int = 252
+const PIT_TOP_Y: int = -252
+const PIT_BOTTOM_Y: int = 252
+const PIT_CAP_TOP_Y: int = -252
+const PLANET_RADIUS_CELLS: int = 250
+const SAFE_CORE_RADIUS_CELLS: int = 18
 const PIT_TOP_HALF_WIDTH: float = 208.0
 const PIT_MIDDLE_HALF_WIDTH: float = 170.0
 const PIT_LOWER_HALF_WIDTH: float = 205.0
@@ -52,23 +54,23 @@ enum Zone { PROXY, CIPHER, GHOST, ROOT, CENTER }
 enum BlockType { NORMAL, CORE, ELECTRIC, GOLD, THORN }
 
 const CORE_CONFIGS := [
-    {"id": 0, "center": Vector2i(-120, -162), "size": 3, "influence": 16, "hp_mult": 15.0, "total_hp": 50, "inf_mult": 2.0, "res_mult": 1.0, "zone": Zone.PROXY, "role": "outer"},
-    {"id": 1, "center": Vector2i(0, -154), "size": 3, "influence": 16, "hp_mult": 20.0, "total_hp": 120, "inf_mult": 2.0, "res_mult": 1.2, "zone": Zone.PROXY, "role": "outer"},
-    {"id": 2, "center": Vector2i(118, -168), "size": 3, "influence": 16, "hp_mult": 25.0, "total_hp": 250, "inf_mult": 2.5, "res_mult": 1.5, "zone": Zone.PROXY, "role": "outer"},
-    {"id": 12, "center": Vector2i(0, -106), "size": 5, "influence": 22, "hp_mult": 80.0, "total_hp": 500, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.PROXY, "role": "boss"},
-    {"id": 3, "center": Vector2i(-108, -58), "size": 3, "influence": 18, "hp_mult": 75.0, "total_hp": 5000, "inf_mult": 3.0, "res_mult": 1.5, "zone": Zone.CIPHER, "role": "outer"},
-    {"id": 4, "center": Vector2i(0, -50), "size": 3, "influence": 18, "hp_mult": 90.0, "total_hp": 8000, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.CIPHER, "role": "outer"},
-    {"id": 5, "center": Vector2i(108, -44), "size": 3, "influence": 18, "hp_mult": 100.0, "total_hp": 15000, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.CIPHER, "role": "outer"},
-    {"id": 13, "center": Vector2i(-8, 6), "size": 5, "influence": 25, "hp_mult": 250.0, "total_hp": 20000, "inf_mult": 3.5, "res_mult": 3.0, "zone": Zone.CIPHER, "role": "boss"},
-    {"id": 6, "center": Vector2i(-92, 56), "size": 3, "influence": 20, "hp_mult": 125.0, "total_hp": 80000, "inf_mult": 3.5, "res_mult": 2.5, "zone": Zone.GHOST, "role": "outer"},
-    {"id": 7, "center": Vector2i(0, 72), "size": 3, "influence": 20, "hp_mult": 150.0, "total_hp": 150000, "inf_mult": 3.5, "res_mult": 3.0, "zone": Zone.GHOST, "role": "outer"},
-    {"id": 8, "center": Vector2i(92, 60), "size": 3, "influence": 20, "hp_mult": 175.0, "total_hp": 250000, "inf_mult": 4.0, "res_mult": 3.0, "zone": Zone.GHOST, "role": "outer"},
-    {"id": 14, "center": Vector2i(0, 124), "size": 7, "influence": 28, "hp_mult": 400.0, "total_hp": 18000000, "inf_mult": 4.0, "res_mult": 4.0, "zone": Zone.GHOST, "role": "boss"},
-    {"id": 9, "center": Vector2i(-104, 156), "size": 5, "influence": 22, "hp_mult": 200.0, "total_hp": 5000000, "inf_mult": 4.0, "res_mult": 3.5, "zone": Zone.ROOT, "role": "outer"},
-    {"id": 10, "center": Vector2i(0, 184), "size": 5, "influence": 22, "hp_mult": 250.0, "total_hp": 10000000, "inf_mult": 4.0, "res_mult": 4.0, "zone": Zone.ROOT, "role": "outer"},
-    {"id": 11, "center": Vector2i(104, 158), "size": 5, "influence": 22, "hp_mult": 300.0, "total_hp": 20000000, "inf_mult": 4.5, "res_mult": 5.0, "zone": Zone.ROOT, "role": "outer"},
-    {"id": 15, "center": Vector2i(0, 214), "size": 7, "influence": 32, "hp_mult": 600.0, "total_hp": 35000000, "inf_mult": 5.0, "res_mult": 6.0, "zone": Zone.ROOT, "role": "boss"},
-    {"id": 16, "center": Vector2i(0, 246), "size": 7, "influence": 35, "hp_mult": 500.0, "total_hp": 120000000, "inf_mult": 5.0, "res_mult": 8.0, "zone": Zone.CENTER, "role": "final"},
+    {"id": 0, "center": Vector2i(34, -22), "size": 3, "influence": 16, "hp_mult": 15.0, "total_hp": 50, "inf_mult": 2.0, "res_mult": 1.0, "zone": Zone.PROXY, "role": "outer"},
+    {"id": 1, "center": Vector2i(-38, -18), "size": 3, "influence": 16, "hp_mult": 20.0, "total_hp": 120, "inf_mult": 2.0, "res_mult": 1.2, "zone": Zone.PROXY, "role": "outer"},
+    {"id": 2, "center": Vector2i(5, 48), "size": 3, "influence": 16, "hp_mult": 25.0, "total_hp": 250, "inf_mult": 2.5, "res_mult": 1.5, "zone": Zone.PROXY, "role": "outer"},
+    {"id": 12, "center": Vector2i(0, -66), "size": 5, "influence": 22, "hp_mult": 80.0, "total_hp": 500, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.PROXY, "role": "boss"},
+    {"id": 3, "center": Vector2i(91, -24), "size": 3, "influence": 18, "hp_mult": 75.0, "total_hp": 5000, "inf_mult": 3.0, "res_mult": 1.5, "zone": Zone.CIPHER, "role": "outer"},
+    {"id": 4, "center": Vector2i(-72, -63), "size": 3, "influence": 18, "hp_mult": 90.0, "total_hp": 8000, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.CIPHER, "role": "outer"},
+    {"id": 5, "center": Vector2i(-28, 101), "size": 3, "influence": 18, "hp_mult": 100.0, "total_hp": 15000, "inf_mult": 3.0, "res_mult": 2.0, "zone": Zone.CIPHER, "role": "outer"},
+    {"id": 13, "center": Vector2i(0, 122), "size": 5, "influence": 25, "hp_mult": 250.0, "total_hp": 20000, "inf_mult": 3.5, "res_mult": 3.0, "zone": Zone.CIPHER, "role": "boss"},
+    {"id": 6, "center": Vector2i(145, 41), "size": 3, "influence": 20, "hp_mult": 125.0, "total_hp": 80000, "inf_mult": 3.5, "res_mult": 2.5, "zone": Zone.GHOST, "role": "outer"},
+    {"id": 7, "center": Vector2i(-143, 53), "size": 3, "influence": 20, "hp_mult": 150.0, "total_hp": 150000, "inf_mult": 3.5, "res_mult": 3.0, "zone": Zone.GHOST, "role": "outer"},
+    {"id": 8, "center": Vector2i(34, -157), "size": 3, "influence": 20, "hp_mult": 175.0, "total_hp": 250000, "inf_mult": 4.0, "res_mult": 3.0, "zone": Zone.GHOST, "role": "outer"},
+    {"id": 14, "center": Vector2i(-112, -132), "size": 7, "influence": 28, "hp_mult": 400.0, "total_hp": 18000000, "inf_mult": 4.0, "res_mult": 4.0, "zone": Zone.GHOST, "role": "boss"},
+    {"id": 9, "center": Vector2i(196, -52), "size": 5, "influence": 22, "hp_mult": 200.0, "total_hp": 5000000, "inf_mult": 4.0, "res_mult": 3.5, "zone": Zone.ROOT, "role": "outer"},
+    {"id": 10, "center": Vector2i(-187, -81), "size": 5, "influence": 22, "hp_mult": 250.0, "total_hp": 10000000, "inf_mult": 4.0, "res_mult": 4.0, "zone": Zone.ROOT, "role": "outer"},
+    {"id": 11, "center": Vector2i(66, 202), "size": 5, "influence": 22, "hp_mult": 300.0, "total_hp": 20000000, "inf_mult": 4.5, "res_mult": 5.0, "zone": Zone.ROOT, "role": "outer"},
+    {"id": 15, "center": Vector2i(-76, 213), "size": 7, "influence": 32, "hp_mult": 600.0, "total_hp": 35000000, "inf_mult": 5.0, "res_mult": 6.0, "zone": Zone.ROOT, "role": "boss"},
+    {"id": 16, "center": Vector2i(0, -238), "size": 7, "influence": 35, "hp_mult": 500.0, "total_hp": 120000000, "inf_mult": 5.0, "res_mult": 8.0, "zone": Zone.CENTER, "role": "final"},
 ]
 
 const ZONE_BOSS_IDS := {
@@ -129,17 +131,12 @@ var _section_cells: Array = []
 var _section_cells_ready: bool = false
 
 static func get_zone(pos: Vector2i) -> int:
-    var depth_ratio := clampf((float(pos.y) - float(PIT_TOP_Y)) / float(max(1, PIT_BOTTOM_Y - PIT_TOP_Y)), 0.0, 1.0)
-    depth_ratio += sin(float(pos.x) * 0.041 + 0.9) * 0.026
-    depth_ratio += sin(float(pos.x) * 0.117 + float(pos.y) * 0.01) * 0.012
-    depth_ratio = clampf(depth_ratio, 0.0, 1.0)
-    if depth_ratio >= 0.92:
-        return Zone.CENTER
-    if depth_ratio < 0.25:
+    var depth_ratio := _get_depth_ratio(pos)
+    if depth_ratio < 0.27:
         return Zone.PROXY
-    if depth_ratio < 0.5:
+    if depth_ratio < 0.52:
         return Zone.CIPHER
-    if depth_ratio < 0.75:
+    if depth_ratio < 0.76:
         return Zone.GHOST
     return Zone.ROOT
 
@@ -286,7 +283,8 @@ func get_map_bounds() -> Rect2:
     return Rect2(float(PIT_MIN_X), float(PIT_CAP_TOP_Y), float(PIT_MAX_X - PIT_MIN_X), float(PIT_BOTTOM_Y - PIT_CAP_TOP_Y))
 
 static func _get_depth_ratio(pos: Vector2i) -> float:
-    return clampf((float(pos.y) - float(PIT_TOP_Y)) / float(max(1, PIT_BOTTOM_Y - PIT_TOP_Y)), 0.0, 1.0)
+    var radius := Vector2(float(pos.x), float(pos.y)).length()
+    return clampf((radius - float(SAFE_CORE_RADIUS_CELLS)) / float(PLANET_RADIUS_CELLS - SAFE_CORE_RADIUS_CELLS), 0.0, 1.0)
 
 static func _get_half_width_for_y(y: int) -> float:
     var depth_ratio := _get_depth_ratio(Vector2i(0, y))
@@ -323,25 +321,17 @@ static func _get_right_wall(y: int) -> int:
     return int(ceil(_get_half_width_for_y(y)))
 
 static func _is_inside_pit_shape(pos: Vector2i) -> bool:
-    if pos.y < PIT_TOP_Y or pos.y > PIT_BOTTOM_Y:
-        return false
-    return pos.x >= _get_left_wall(pos.y) and pos.x <= _get_right_wall(pos.y)
+    var dist_sq := pos.x * pos.x + pos.y * pos.y
+    return dist_sq >= SAFE_CORE_RADIUS_CELLS * SAFE_CORE_RADIUS_CELLS and dist_sq <= PLANET_RADIUS_CELLS * PLANET_RADIUS_CELLS
 
 static func _is_wall_cell(pos: Vector2i) -> bool:
-    if pos.y < PIT_CAP_TOP_Y or pos.y > PIT_BOTTOM_Y:
-        return false
-    var wall_y: int = maxi(pos.y, PIT_TOP_Y)
-    var left_wall: int = _get_left_wall(wall_y)
-    var right_wall: int = _get_right_wall(wall_y)
-    return (pos.x >= left_wall and pos.x < left_wall + PIT_WALL_THICKNESS) or (pos.x <= right_wall and pos.x > right_wall - PIT_WALL_THICKNESS)
+    return false
 
 func get_depth_level_for_pos(pos: Vector2i, max_depth_level: int) -> int:
     return clampi(1 + int(floor(_get_depth_ratio(pos) * float(max_depth_level))), 1, max_depth_level)
 
 func get_spawn_world_position(target_grid: Vector2i = Vector2i.ZERO) -> Vector2:
-    var spawn_y := PIT_TOP_Y - SPAWN_OFFSET_ABOVE_PIT_CELLS
-    var spawn_x := clampi(target_grid.x, _get_left_wall(PIT_TOP_Y) + PIT_WALL_THICKNESS + 2, _get_right_wall(PIT_TOP_Y) - PIT_WALL_THICKNESS - 2)
-    return grid_to_world(Vector2i(spawn_x, spawn_y))
+    return grid_to_world(Vector2i.ZERO)
 
 func get_left_wall_x(y: int) -> int:
     return _get_left_wall(maxi(y, PIT_TOP_Y))
@@ -370,16 +360,7 @@ func _build_block_data(pos: Vector2i, hp: float, res: float, zone: int, block_ty
     }
 
 func _add_upper_wall_cap() -> void:
-    var cap_zone := get_zone(Vector2i(0, PIT_TOP_Y))
-    for y in range(PIT_CAP_TOP_Y, PIT_TOP_Y):
-        for x in range(PIT_MIN_X, PIT_MAX_X + 1):
-            var pos := Vector2i(x, y)
-            if not _is_wall_cell(pos):
-                continue
-            var sample_pos := Vector2i(x, PIT_TOP_Y)
-            var hp: float = _calc_block_hp(sample_pos)
-            var res: float = _calc_block_resource(sample_pos)
-            blocks[pos] = _build_block_data(pos, hp, res, cap_zone, BlockType.NORMAL, true)
+    pass
 
 func generate_sync(_depth_level: int, _persistent_destroyed: Dictionary, balance_script_ref: Variant, rng: RandomNumberGenerator) -> void:
     balance_script = balance_script_ref

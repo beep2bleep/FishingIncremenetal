@@ -9,6 +9,7 @@ const PERF_GRAPH_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpi
 const MINIMAP_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireMiniMap.gd")
 const DROP_RENDERER_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireDropRenderer.gd")
 const SHIP_RENDERER_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireShipRenderer.gd")
+const ESCAPE_BALL_RENDERER_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/EscapeBallRenderer.gd")
 const BREACH_CHAT_SCRIPT := preload("res://Games/OpenPitEmpire/OpenPitEmpireBreachChat.gd")
 const SUMMARY_VISUAL_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireSummaryVisual.gd")
 const IN_GAME_PAUSE_MENU_SCRIPT := preload("res://Core/InGamePauseMenu.gd")
@@ -262,6 +263,19 @@ const AUTOPILOT_DIG_DEEP_TARGET_HITS := 22.0
 const AUTOPILOT_DIG_DEEP_SWEEP_BAND_CELLS := 18
 const ANALYTICS_EVENT_FIRST_PLAY := "data_breach:first_play"
 const ANALYTICS_EVENT_CORE_DEFEATED := "data_breach:core_defeated"
+const ESCAPE_BALL_RADIUS := 9.0
+const ESCAPE_BALL_MAX_ACTIVE := 64
+const ESCAPE_BALL_MAX_SUBSTEPS := 12
+const ESCAPE_BALL_BOUNCE_SPEED_MULT := 1.08
+const ESCAPE_BALL_MAX_SPEED_MULT := 2.5
+const ESCAPE_BALL_LAUNCH_SPREAD_RADIANS := 0.18
+const ESCAPE_BALL_OFFSCREEN_MARGIN := 24.0
+const ESCAPE_PADDLE_DISTANCE := 31.0
+const ESCAPE_PADDLE_HALF_WIDTH := 38.0
+const ESCAPE_PADDLE_DEPTH := 9.0
+const ESCAPE_BALL_POISON_DURATION := 4.0
+const ESCAPE_BALL_POISON_TICK := 0.4
+const ESCAPE_SURFACE_MARGIN_CELLS := 4.0
 
 enum BlockType { NORMAL, CORE, ELECTRIC, GOLD, THORN }
 enum OutlineMode { OFF, GROUP_EDGES, ALL_BLOCKS, ALL_BLOCKS_MASK }
@@ -298,6 +312,24 @@ var full_detail_visible_grid_cells := DETAIL_THRESHOLD_FULL_DEFAULT
 var heavy_detail_visible_grid_cells := DETAIL_THRESHOLD_HEAVY_DEFAULT
 var ultra_detail_visible_grid_cells := DETAIL_THRESHOLD_ULTRA_DEFAULT
 var _frame_destroyed_blocks := 0
+var escape_balls: Array[Dictionary] = []
+var poisoned_blocks: Dictionary = {}
+var ball_hit_fx: Array[Dictionary] = []
+var next_escape_ball_id := 1
+var ball_impacts_this_run := 0
+var ball_damage_this_run := 0.0
+var ball_damage_by_type_this_run := {"normal": 0.0, "splitter": 0.0, "poison": 0.0, "pierce": 0.0}
+var ball_breaks_by_type_this_run := {"normal": 0, "splitter": 0, "poison": 0, "pierce": 0}
+var ball_blocks_broken_this_run := 0
+var poison_ticks_this_run := 0
+var splitter_children_spawned_this_run := 0
+var breakthrough_hits_this_run := 0
+var peak_ball_count_this_run := 0
+var paddle_bounces_this_run := 0
+var ball_offscreen_recalls_this_run := 0
+var peak_ball_speed_mult_this_run := 1.0
+var warden_lockdown_shown_this_run := false
+var ring_zones_reached_this_run: Dictionary = {}
 
 var ship_pos := Vector2.ZERO
 var ship_vel := Vector2.ZERO
@@ -449,6 +481,7 @@ var planet_renderer: Node2D
 var drop_renderer: Node2D
 var ship_root: Node2D
 var ship_renderer: Node2D
+var escape_ball_renderer: Node2D
 var camera: Camera2D
 var hud_layer: CanvasLayer
 var timer_label: Label
@@ -785,6 +818,18 @@ func apply_validation_autopilot_mode(mode: String) -> void:
     autopilot_return_reason = ""
     autopilot_status = "validation"
     match validation_autopilot_mode:
+        "stationary", "breakout":
+            autopilot_enabled = false
+            _set_autopilot_fast_forward_steps(1)
+            _set_autopilot_no_render_enabled(false)
+        "breakout_playtest":
+            _aim_validation_breakout_balls()
+            _set_autopilot_fast_forward_steps(1)
+            _set_autopilot_no_render_enabled(false)
+        "breakout_fast":
+            _aim_validation_breakout_balls()
+            _set_autopilot_fast_forward_steps(1)
+            _set_autopilot_no_render_enabled(true)
         "fast_render", "fast", "max_render":
             _set_autopilot_no_render_enabled(false)
             _set_autopilot_fast_forward_steps(AUTOPILOT_FAST_FORWARD_STEPS_PER_FRAME)
@@ -795,6 +840,20 @@ func apply_validation_autopilot_mode(mode: String) -> void:
             _set_autopilot_fast_forward_steps(1)
             _set_autopilot_no_render_enabled(false)
 
+func _aim_validation_breakout_balls() -> void:
+    # A player naturally changes their firing lane between sorties. Rotate the
+    # validation launch direction deterministically so it does not keep sending
+    # every ball through the same already-cleared radial tunnel.
+    autopilot_sortie_mode = AUTOPILOT_MODE_CORE_ATTACK
+    var seed_value := validation_rng_seed if validation_rng_seed >= 0 else current_flight_number
+    var launch_angle := fmod(float(seed_value) * 2.399963229728653, TAU)
+    var launch_direction := Vector2.from_angle(launch_angle)
+    last_move_dir = launch_direction
+    for idx in range(escape_balls.size()):
+        var ball: Dictionary = escape_balls[idx]
+        _reset_escape_ball_to_paddle(ball, idx, false)
+        escape_balls[idx] = ball
+
 func get_validation_run_summary() -> Dictionary:
     var cargo_capacity := int(runtime_stats.get("cargo_capacity", 15))
     var run_time := float(runtime_stats.get("run_time", 30.0))
@@ -804,6 +863,9 @@ func get_validation_run_summary() -> Dictionary:
     var total_cargo_units := cargo_units + total_drone_cargo
     var total_money_touched := cargo_money + mining_drone_money + int(pending_drone_rewards.get("money", 0))
     var total_xp_earned := xp_earned_this_run + mining_drone_xp + int(pending_drone_rewards.get("xp", 0))
+    var first_ball: Dictionary = escape_balls[0] if not escape_balls.is_empty() else {}
+    var first_ball_position := Vector2(first_ball.get("position", ship_pos))
+    var viewport_size := get_viewport_rect().size
     return {
         "depth_level": current_depth_level,
         "nodes_mined": nodes_mined,
@@ -843,6 +905,24 @@ func get_validation_run_summary() -> Dictionary:
         "barriers_left": barriers_left,
         "blocks_alive": blocks.size(),
         "total_planet_blocks": total_planet_blocks,
+        "ball_impacts": ball_impacts_this_run,
+        "ball_damage": ball_damage_this_run,
+        "ball_blocks_broken": ball_blocks_broken_this_run,
+        "poison_ticks": poison_ticks_this_run,
+        "splitter_children": splitter_children_spawned_this_run,
+        "breakthrough_hits": breakthrough_hits_this_run,
+        "peak_ball_count": peak_ball_count_this_run,
+        "paddle_bounces": paddle_bounces_this_run,
+        "ball_offscreen_recalls": ball_offscreen_recalls_this_run,
+        "peak_ball_speed_mult": peak_ball_speed_mult_this_run,
+        "rings_reached": ring_zones_reached_this_run.size(),
+        "ship_x": ship_pos.x,
+        "ship_y": ship_pos.y,
+        "first_ball_x": first_ball_position.x,
+        "first_ball_y": first_ball_position.y,
+        "first_ball_distance": first_ball_position.distance_to(ship_pos),
+        "viewport_width": viewport_size.x,
+        "viewport_height": viewport_size.y,
         "remaining_layer_block_counts": _get_live_remaining_layer_block_counts(),
         "run_finished": run_finished,
         "summary_save_pending": summary_save_pending,
@@ -1025,10 +1105,6 @@ func _unhandled_input(event: InputEvent) -> void:
         return
     if run_finished:
         return
-    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        if _try_activate_power(true):
-            get_viewport().set_input_as_handled()
-            return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_SPACE:
             if _try_activate_power(true):
@@ -1126,6 +1202,10 @@ func _build_runtime_nodes() -> void:
     drop_renderer = DROP_RENDERER_SCRIPT.new()
     drop_renderer.scene_ref = self
     add_child(drop_renderer)
+
+    escape_ball_renderer = ESCAPE_BALL_RENDERER_SCRIPT.new()
+    escape_ball_renderer.scene_ref = self
+    add_child(escape_ball_renderer)
 
     ship_root = Node2D.new()
     ship_root.name = "ShipRoot"
@@ -1400,7 +1480,7 @@ func _build_ui() -> void:
     summary_margin.add_child(summary_vbox)
 
     var title := Label.new()
-    title.text = "Data Breach Inc."
+    title.text = "Escape the Prison Block Planet"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 32)
     title.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0, 1.0))
@@ -1452,7 +1532,7 @@ func _build_ui() -> void:
     summary_bottom_visual_row.add_child(summary_after_map)
 
     summary_node_capture_chart = SUMMARY_VISUAL_SCRIPT.new()
-    summary_node_capture_chart.mode = SUMMARY_VISUAL_SCRIPT.VisualMode.NODE_CAPTURE
+    summary_node_capture_chart.mode = SUMMARY_VISUAL_SCRIPT.VisualMode.COMBAT_BREAKDOWN
     summary_node_capture_chart.custom_minimum_size = Vector2(435.0, 460.0)
     summary_node_capture_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary_bottom_visual_row.add_child(summary_node_capture_chart)
@@ -1651,7 +1731,7 @@ func _start_run() -> void:
     ship_pos = spawn_position
     ship_root.global_position = ship_pos
     camera_pos = ship_pos
-    current_layer_name = "Proxy Cache"
+    current_layer_name = "Blue Cell Ring"
     final_core_exposed = false
     return_zone_radius = RETURN_ZONE_RADIUS + (36.0 if _has_core_upgrade("return_shortcut") else 0.0)
     active_return_zone_position = spawn_position
@@ -1678,6 +1758,24 @@ func _start_run() -> void:
     ship_trail.clear()
     ship_trail_timer = 0.0
     pickups.clear()
+    escape_balls.clear()
+    poisoned_blocks.clear()
+    ball_hit_fx.clear()
+    next_escape_ball_id = 1
+    ball_impacts_this_run = 0
+    ball_damage_this_run = 0.0
+    ball_damage_by_type_this_run = {"normal": 0.0, "splitter": 0.0, "poison": 0.0, "pierce": 0.0}
+    ball_breaks_by_type_this_run = {"normal": 0, "splitter": 0, "poison": 0, "pierce": 0}
+    ball_blocks_broken_this_run = 0
+    poison_ticks_this_run = 0
+    splitter_children_spawned_this_run = 0
+    breakthrough_hits_this_run = 0
+    peak_ball_count_this_run = 0
+    paddle_bounces_this_run = 0
+    ball_offscreen_recalls_this_run = 0
+    peak_ball_speed_mult_this_run = 1.0
+    warden_lockdown_shown_this_run = false
+    ring_zones_reached_this_run.clear()
     cargo_units = 0
     cargo_money = 0
     nodes_mined = 0
@@ -1750,6 +1848,7 @@ func _start_run() -> void:
     for key in active_powerup_timers.keys():
         active_powerup_timers[key] = 0.0
     _spawn_roaming_powerups()
+    _reset_escape_balls()
     bottom_cutscene_timer = 0.0
     bottom_cutscene_anchor = ship_pos
     final_core_phase_handled = -1
@@ -2599,9 +2698,12 @@ func _update_ship(delta: float) -> void:
         var mouse_screen := get_viewport().get_mouse_position()
         var offset := mouse_screen - screen_center
         var distance := offset.length()
-        if distance >= DEAD_ZONE:
+        if distance >= DEAD_ZONE and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
             var speed_ratio := clampf((distance - DEAD_ZONE) / (MAX_INPUT_DIST - DEAD_ZONE), 0.0, 1.0)
-            desired_velocity = offset.normalized() * effective_speed * speed_ratio
+            var mouse_direction := offset.normalized()
+            if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+                mouse_direction = -mouse_direction
+            desired_velocity = mouse_direction * effective_speed * speed_ratio
     ship_vel = ship_vel.move_toward(desired_velocity, effective_speed * delta * 6.0 * accel_scale)
     if desired_velocity == Vector2.ZERO:
         ship_vel = ship_vel.move_toward(Vector2.ZERO, effective_speed * delta * 2.0)
@@ -2624,6 +2726,8 @@ func _get_autopilot_direction(delta: float) -> Vector2:
     if planet_data == null:
         autopilot_status = "no planet"
         return Vector2.ZERO
+    if validation_autopilot_mode.begins_with("breakout_"):
+        return _get_breakout_playtest_direction(delta)
     var return_reason := _get_autopilot_return_reason()
     if return_reason != "":
         autopilot_returning = true
@@ -2694,6 +2798,60 @@ func _get_autopilot_direction(delta: float) -> Vector2:
             if autopilot_status == "mining" or autopilot_status == "seeking":
                 autopilot_status = "%s, avoiding edge" % autopilot_status
     return direction
+
+func _get_breakout_playtest_direction(delta: float) -> Vector2:
+    var run_time := maxf(1.0, float(runtime_stats.get("run_time", 30.0)))
+    if time_left <= run_time * AUTOPILOT_FUEL_RETURN_RATIO and has_left_spawn:
+        autopilot_returning = true
+        autopilot_return_reason = "fuel reserve"
+    if autopilot_returning:
+        autopilot_target = spawn_position
+        autopilot_aim_dir = Vector2.ZERO
+        autopilot_status = "returning: breakout reserve"
+        var return_offset := autopilot_target - ship_pos
+        return Vector2.ZERO if return_offset.length() <= AUTOPILOT_TARGET_REACHED_DISTANCE else return_offset.normalized()
+    var best_pickup_position := Vector2.ZERO
+    var best_distance_sq := INF
+    for pickup_variant in pickups:
+        var pickup: Dictionary = pickup_variant
+        var pickup_position := Vector2(pickup.get("position", ship_pos))
+        var distance_sq := ship_pos.distance_squared_to(pickup_position)
+        if distance_sq < best_distance_sq:
+            best_distance_sq = distance_sq
+            best_pickup_position = pickup_position
+    if best_distance_sq < INF:
+        autopilot_target = best_pickup_position
+        autopilot_aim_dir = (best_pickup_position - ship_pos).normalized()
+        autopilot_status = "collecting breakout scrap"
+        autopilot_retarget_timer = 0.0
+        return autopilot_aim_dir
+    if _is_autopilot_core_attack_mode():
+        autopilot_retarget_timer -= delta
+        if autopilot_retarget_timer <= 0.0 or autopilot_status == "collecting breakout scrap":
+            autopilot_retarget_timer = AUTOPILOT_RETARGET_INTERVAL
+            autopilot_target = _find_autopilot_mining_target()
+        else:
+            _update_autopilot_aim_direction()
+        var attack_offset := autopilot_target - ship_pos
+        if attack_offset.length() > AUTOPILOT_TARGET_REACHED_DISTANCE:
+            autopilot_status = "working toward breakout node"
+            return attack_offset.normalized()
+        # Once staged beside the node, slide across its face so the balls keep
+        # arriving at new angles instead of settling into one ricochet lane.
+        if autopilot_aim_dir.length_squared() > 0.001:
+            autopilot_status = "working breakout node"
+            return autopilot_aim_dir.rotated(PI * 0.5)
+    # Work the capsule around the safe center like a Breakout paddle. This
+    # changes the ricochet envelope, opens fresh firing lanes, and also arms the
+    # return zone before the fuel-reserve trip home.
+    var elapsed := maxf(0.0, run_time - time_left)
+    var seed_value := validation_rng_seed if validation_rng_seed >= 0 else current_flight_number
+    var orbit_angle := fmod(float(seed_value) * 0.754877666 + elapsed * 0.42, TAU)
+    autopilot_target = spawn_position + Vector2.from_angle(orbit_angle) * 260.0
+    var orbit_offset := autopilot_target - ship_pos
+    autopilot_aim_dir = orbit_offset.normalized() if orbit_offset.length_squared() > 0.001 else Vector2.ZERO
+    autopilot_status = "working the breakout paddle"
+    return Vector2.ZERO if orbit_offset.length() <= 18.0 else autopilot_aim_dir
 
 func _choose_autopilot_sortie_mode() -> void:
     if _should_validation_force_core_attack():
@@ -3922,7 +4080,41 @@ func _resolve_ship_collision() -> void:
                 if not _trigger_ship_shield_hit(push_dir):
                     _finish_run(false, "The rig cracked against the shell.")
                 return
+    _resolve_escape_paddle_collision()
     _enforce_funnel_containment()
+
+func _resolve_escape_paddle_collision() -> void:
+    var forward := _get_paddle_forward_direction()
+    var side := forward.orthogonal()
+    var paddle_center := _get_escape_ball_paddle_center()
+    var paddle_grid := world_to_grid(paddle_center)
+    var block_half := BLOCK_SIZE * 0.5
+    var projected_forward_half := block_half * (absf(forward.x) + absf(forward.y))
+    var projected_side_half := block_half * (absf(side.x) + absf(side.y))
+    var strongest_push := 0.0
+    var push_direction := Vector2.ZERO
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            var grid := Vector2i(paddle_grid.x + dx, paddle_grid.y + dy)
+            if is_grid_empty(grid):
+                continue
+            var relative := grid_to_world(grid) - paddle_center
+            var forward_distance := relative.dot(forward)
+            var side_distance := relative.dot(side)
+            var forward_limit := ESCAPE_PADDLE_DEPTH * 0.5 + projected_forward_half
+            var side_limit := ESCAPE_PADDLE_HALF_WIDTH + projected_side_half
+            if absf(forward_distance) >= forward_limit or absf(side_distance) >= side_limit:
+                continue
+            var overlap := forward_limit - absf(forward_distance)
+            if overlap > strongest_push:
+                strongest_push = overlap
+                push_direction = -forward if forward_distance >= 0.0 else forward
+    if strongest_push <= 0.0:
+        return
+    ship_pos += push_direction * (strongest_push + 1.0)
+    var blocked_speed := ship_vel.dot(-push_direction)
+    if blocked_speed > 0.0:
+        ship_vel += push_direction * blocked_speed
 
 func _enforce_funnel_containment() -> void:
     if not final_core_exposed or planet_data == null or bottom_cutscene_timer > 0.0:
@@ -3962,6 +4154,10 @@ func _find_funnel_reentry_grid(start_y: int, prefer_left: bool) -> Vector2i:
     return best_fallback
 
 func _update_zone_return(delta: float) -> void:
+    var escape_grid := world_to_grid(ship_pos)
+    if Vector2(float(escape_grid.x), float(escape_grid.y)).length() > float(PLANET_DATA_SCRIPT.PLANET_RADIUS_CELLS) + ESCAPE_SURFACE_MARGIN_CELLS:
+        _finish_run(true, "The capsule punched through the prison planet's surface.")
+        return
     if extracting:
         return_zone_timer = RETURN_ZONE_DELAY
         return
@@ -3995,21 +4191,286 @@ func _begin_extraction() -> void:
 
 func _update_combat(delta: float) -> void:
     var perf_start_us := perf_probe_begin()
-    _update_seismic_charge(delta)
-    attack_timer += delta
-    mega_beam_hits.clear()
-    var interval := _get_effective_attack_interval()
-    if attack_timer >= interval:
-        attack_timer = 0.0
-        _auto_fire_laser()
-    if bool(runtime_stats.get("drone_enabled", false)):
-        var drones_start_us := perf_probe_begin()
-        _update_drones(delta)
-        perf_probe_end("update_drones", drones_start_us)
+    _update_escape_balls(delta)
+    _update_poisoned_blocks(delta)
     var flush_start_us := perf_probe_begin()
     _flush_pending_exposed_edges(COMBAT_EDGE_FLUSH_BUDGET)
     perf_probe_end("flush_edges", flush_start_us)
     perf_probe_end("update_combat", perf_start_us)
+
+func _reset_escape_balls() -> void:
+    escape_balls.clear()
+    var count := clampi(int(runtime_stats.get("ball_count", 1)), 1, 32)
+    for idx in range(count):
+        _spawn_escape_ball(ship_pos, _get_paddle_forward_direction(), false)
+        var ball: Dictionary = escape_balls[escape_balls.size() - 1]
+        _reset_escape_ball_to_paddle(ball, idx, false)
+        escape_balls[escape_balls.size() - 1] = ball
+
+func _spawn_escape_ball(spawn_pos: Vector2, direction: Vector2, temporary: bool, forced_type: String = "") -> void:
+    if escape_balls.size() >= ESCAPE_BALL_MAX_ACTIVE:
+        return
+    var ball_type := forced_type if forced_type != "" else _roll_escape_ball_type()
+    var speed := maxf(BALANCE.BASE_BALL_SPEED, float(runtime_stats.get("ball_speed", BALANCE.BASE_BALL_SPEED)))
+    var launch_dir := direction.normalized() if direction.length_squared() > 0.001 else Vector2.UP
+    escape_balls.append({
+        "id": next_escape_ball_id,
+        "position": spawn_pos,
+        "velocity": launch_dir * speed,
+        "type": ball_type,
+        "temporary": temporary,
+        "life": 9.0 if temporary else -1.0,
+        "split_used": temporary,
+        "speed_mult": 1.0,
+        "paddle_cooldown": 0.12,
+        "last_hit_grid": Vector2i(999999, 999999),
+    })
+    next_escape_ball_id += 1
+    peak_ball_count_this_run = maxi(peak_ball_count_this_run, escape_balls.size())
+
+func _roll_escape_ball_type() -> String:
+    var roll := rng.randf()
+    var splitter := float(runtime_stats.get("splitter_ball_chance", 0.0))
+    var poison := float(runtime_stats.get("poison_ball_chance", 0.0))
+    var pierce := float(runtime_stats.get("pierce_ball_chance", 0.0))
+    if roll < splitter:
+        return "splitter"
+    if roll < splitter + poison:
+        return "poison"
+    if roll < splitter + poison + pierce:
+        return "pierce"
+    return "normal"
+
+func _update_escape_balls(delta: float) -> void:
+    var visuals_dirty := false
+    for idx in range(escape_balls.size() - 1, -1, -1):
+        var ball: Dictionary = escape_balls[idx]
+        ball["paddle_cooldown"] = maxf(0.0, float(ball.get("paddle_cooldown", 0.0)) - delta)
+        if bool(ball.get("temporary", false)):
+            ball["life"] = float(ball.get("life", 0.0)) - delta
+            if float(ball.get("life", 0.0)) <= 0.0:
+                escape_balls.remove_at(idx)
+                continue
+        var pos := Vector2(ball.get("position", ship_pos))
+        var velocity := Vector2(ball.get("velocity", Vector2.UP * BALANCE.BASE_BALL_SPEED))
+        var distance := velocity.length() * delta
+        var substeps := clampi(int(ceil(distance / maxf(ESCAPE_BALL_RADIUS, 1.0))), 1, ESCAPE_BALL_MAX_SUBSTEPS)
+        var step_delta := delta / float(substeps)
+        for _step in range(substeps):
+            var next_pos := pos + velocity * step_delta
+            var paddle_hit := _get_escape_ball_paddle_collision(pos, next_pos, velocity, ball)
+            if not paddle_hit.is_empty():
+                var paddle_normal := Vector2(paddle_hit.get("normal", _get_paddle_forward_direction()))
+                next_pos = Vector2(paddle_hit.get("position", next_pos))
+                velocity = velocity.bounce(paddle_normal)
+                velocity = _accelerate_escape_ball(ball, velocity)
+                ball["paddle_cooldown"] = 0.08
+                ball["last_hit_grid"] = Vector2i(999999, 999999)
+                paddle_bounces_this_run += 1
+                pos = next_pos
+                continue
+            var collision := _find_escape_ball_block_collision(next_pos)
+            if not collision.is_empty():
+                var grid := Vector2i(collision.get("grid", world_to_grid(next_pos)))
+                var ball_type := str(ball.get("type", "normal"))
+                if grid != Vector2i(ball.get("last_hit_grid", Vector2i(999999, 999999))):
+                    var damage := _compute_laser_damage(grid) * float(runtime_stats.get("ball_damage_mult", 1.0))
+                    if ball_type != "normal":
+                        damage *= float(runtime_stats.get("special_ball_damage_mult", 3.0))
+                    _damage_block(grid, damage, true, "ball_%s" % ball_type)
+                    visuals_dirty = true
+                    ball["last_hit_grid"] = grid
+                    ball["position"] = Vector2(collision.get("position", next_pos))
+                    _queue_ball_hit_fx(grid_to_world(grid), ball_type)
+                    _apply_escape_ball_behavior(ball, grid, damage)
+                var block_normal := Vector2(collision.get("normal", -velocity.normalized()))
+                next_pos = Vector2(collision.get("position", pos))
+                velocity = velocity.bounce(block_normal)
+                velocity = _accelerate_escape_ball(ball, velocity)
+                pos = next_pos
+                continue
+            ball["last_hit_grid"] = Vector2i(999999, 999999)
+            pos = next_pos
+            if _is_escape_ball_offscreen(pos):
+                _reset_escape_ball_to_paddle(ball, idx, true)
+                pos = Vector2(ball.get("position", ship_pos))
+                velocity = Vector2(ball.get("velocity", _get_paddle_forward_direction() * BALANCE.BASE_BALL_SPEED))
+                ball_offscreen_recalls_this_run += 1
+                break
+        ball["position"] = pos
+        var speed_mult := clampf(float(ball.get("speed_mult", 1.0)), 1.0, ESCAPE_BALL_MAX_SPEED_MULT)
+        ball["velocity"] = velocity.normalized() * maxf(BALANCE.BASE_BALL_SPEED, float(runtime_stats.get("ball_speed", BALANCE.BASE_BALL_SPEED))) * speed_mult
+        escape_balls[idx] = ball
+    for idx in range(ball_hit_fx.size() - 1, -1, -1):
+        ball_hit_fx[idx]["timer"] = float(ball_hit_fx[idx].get("timer", 0.0)) - delta
+        if float(ball_hit_fx[idx].get("timer", 0.0)) <= 0.0:
+            ball_hit_fx.remove_at(idx)
+    var permanent_count := 0
+    for ball_variant in escape_balls:
+        if not bool(Dictionary(ball_variant).get("temporary", false)):
+            permanent_count += 1
+    var wanted := clampi(int(runtime_stats.get("ball_count", 1)), 1, 32)
+    while permanent_count < wanted and escape_balls.size() < ESCAPE_BALL_MAX_ACTIVE:
+        _spawn_escape_ball(ship_pos, _get_paddle_forward_direction(), false)
+        var replacement: Dictionary = escape_balls[escape_balls.size() - 1]
+        _reset_escape_ball_to_paddle(replacement, permanent_count, true)
+        escape_balls[escape_balls.size() - 1] = replacement
+        permanent_count += 1
+    if visuals_dirty:
+        _sync_planet_runtime_views(true, false, "ball_impact")
+
+func _get_paddle_forward_direction() -> Vector2:
+    return Vector2.UP.rotated(get_ship_render_rotation()).normalized()
+
+func _get_escape_ball_paddle_center() -> Vector2:
+    return ship_pos + _get_paddle_forward_direction() * ESCAPE_PADDLE_DISTANCE
+
+func _reset_escape_ball_to_paddle(ball: Dictionary, slot_index: int, count_recall: bool) -> void:
+    var forward := _get_paddle_forward_direction()
+    var side := forward.orthogonal()
+    var configured_count := maxi(1, int(runtime_stats.get("ball_count", 1)))
+    var slot_center := float(slot_index) - float(configured_count - 1) * 0.5
+    var slot_spacing := minf(12.0, (ESCAPE_PADDLE_HALF_WIDTH * 1.55) / float(configured_count))
+    var lateral_offset := clampf(slot_center * slot_spacing, -ESCAPE_PADDLE_HALF_WIDTH * 0.72, ESCAPE_PADDLE_HALF_WIDTH * 0.72)
+    var launch_angle := rng.randf_range(-ESCAPE_BALL_LAUNCH_SPREAD_RADIANS, ESCAPE_BALL_LAUNCH_SPREAD_RADIANS)
+    var launch_direction := forward.rotated(launch_angle)
+    var launch_distance := ESCAPE_PADDLE_DISTANCE + ESCAPE_PADDLE_DEPTH * 0.5 + ESCAPE_BALL_RADIUS + 1.5
+    ball["position"] = ship_pos + forward * launch_distance + side * lateral_offset
+    ball["velocity"] = launch_direction * maxf(BALANCE.BASE_BALL_SPEED, float(runtime_stats.get("ball_speed", BALANCE.BASE_BALL_SPEED)))
+    ball["speed_mult"] = 1.0
+    ball["paddle_cooldown"] = 0.12
+    ball["last_hit_grid"] = Vector2i(999999, 999999)
+    if count_recall:
+        ball["recalled"] = true
+
+func _get_escape_ball_paddle_collision(_pos: Vector2, next_pos: Vector2, velocity: Vector2, ball: Dictionary) -> Dictionary:
+    if float(ball.get("paddle_cooldown", 0.0)) > 0.0:
+        return {}
+    var forward := _get_paddle_forward_direction()
+    if velocity.dot(forward) >= -0.001:
+        return {}
+    var side := forward.orthogonal()
+    var paddle_center := _get_escape_ball_paddle_center()
+    var local_next := next_pos - paddle_center
+    var side_distance := local_next.dot(side)
+    var forward_distance := local_next.dot(forward)
+    if absf(side_distance) > ESCAPE_PADDLE_HALF_WIDTH + ESCAPE_BALL_RADIUS:
+        return {}
+    if absf(forward_distance) > ESCAPE_PADDLE_DEPTH * 0.5 + ESCAPE_BALL_RADIUS:
+        return {}
+    var corrected := paddle_center + side * clampf(side_distance, -ESCAPE_PADDLE_HALF_WIDTH, ESCAPE_PADDLE_HALF_WIDTH)
+    corrected += forward * (ESCAPE_PADDLE_DEPTH * 0.5 + ESCAPE_BALL_RADIUS + 0.5)
+    return {"position": corrected, "normal": forward}
+
+func _find_escape_ball_block_collision(candidate_pos: Vector2) -> Dictionary:
+    var center_grid := world_to_grid(candidate_pos)
+    var best: Dictionary = {}
+    var best_penetration := -INF
+    var block_half := BLOCK_SIZE * 0.5
+    for dx in range(-1, 2):
+        for dy in range(-1, 2):
+            var grid := Vector2i(center_grid.x + dx, center_grid.y + dy)
+            if not blocks.has(grid):
+                continue
+            var center := grid_to_world(grid)
+            var closest := Vector2(
+                clampf(candidate_pos.x, center.x - block_half, center.x + block_half),
+                clampf(candidate_pos.y, center.y - block_half, center.y + block_half)
+            )
+            var separation := candidate_pos - closest
+            var distance_squared := separation.length_squared()
+            if distance_squared >= ESCAPE_BALL_RADIUS * ESCAPE_BALL_RADIUS:
+                continue
+            var normal := Vector2.ZERO
+            var corrected := candidate_pos
+            var penetration := 0.0
+            if distance_squared > 0.0001:
+                var distance := sqrt(distance_squared)
+                normal = separation / distance
+                penetration = ESCAPE_BALL_RADIUS - distance
+                corrected += normal * (penetration + 0.35)
+            else:
+                var local := candidate_pos - center
+                var x_exit := block_half - absf(local.x)
+                var y_exit := block_half - absf(local.y)
+                if x_exit < y_exit:
+                    normal = Vector2(1.0 if local.x >= 0.0 else -1.0, 0.0)
+                    penetration = ESCAPE_BALL_RADIUS + x_exit
+                    corrected.x = center.x + normal.x * (block_half + ESCAPE_BALL_RADIUS + 0.35)
+                else:
+                    normal = Vector2(0.0, 1.0 if local.y >= 0.0 else -1.0)
+                    penetration = ESCAPE_BALL_RADIUS + y_exit
+                    corrected.y = center.y + normal.y * (block_half + ESCAPE_BALL_RADIUS + 0.35)
+            if penetration > best_penetration:
+                best_penetration = penetration
+                best = {"grid": grid, "normal": normal, "position": corrected}
+    return best
+
+func _accelerate_escape_ball(ball: Dictionary, velocity: Vector2) -> Vector2:
+    var speed_mult := minf(float(ball.get("speed_mult", 1.0)) * ESCAPE_BALL_BOUNCE_SPEED_MULT, ESCAPE_BALL_MAX_SPEED_MULT)
+    ball["speed_mult"] = speed_mult
+    peak_ball_speed_mult_this_run = maxf(peak_ball_speed_mult_this_run, speed_mult)
+    var direction := velocity.normalized() if velocity.length_squared() > 0.001 else _get_paddle_forward_direction()
+    return direction * maxf(BALANCE.BASE_BALL_SPEED, float(runtime_stats.get("ball_speed", BALANCE.BASE_BALL_SPEED))) * speed_mult
+
+func _is_escape_ball_offscreen(ball_pos: Vector2) -> bool:
+    var zoom_value := maxf(camera.zoom.x if camera != null else 1.0, 0.001)
+    var half_view := get_viewport_rect().size * 0.5 / zoom_value
+    var view_center := camera_pos
+    var margin := Vector2.ONE * ESCAPE_BALL_OFFSCREEN_MARGIN
+    var offset := ball_pos - view_center
+    return absf(offset.x) > half_view.x + margin.x or absf(offset.y) > half_view.y + margin.y
+
+func _apply_escape_ball_behavior(ball: Dictionary, grid: Vector2i, damage: float) -> void:
+    var ball_type := str(ball.get("type", "normal"))
+    if ball_type == "poison":
+        poisoned_blocks[grid] = {
+            "time": ESCAPE_BALL_POISON_DURATION,
+            "tick": 0.0,
+            "damage": damage * float(runtime_stats.get("poison_damage_mult", 0.35)),
+        }
+    elif ball_type == "splitter" and not bool(ball.get("split_used", false)):
+        ball["split_used"] = true
+        var base_dir := Vector2(ball.get("velocity", Vector2.UP)).normalized()
+        var child_count := int(runtime_stats.get("split_ball_children", 2))
+        var balls_before_split := escape_balls.size()
+        for child_idx in range(child_count):
+            var t := 0.5 if child_count <= 1 else float(child_idx) / float(child_count - 1)
+            _spawn_escape_ball(Vector2(ball.get("position", ship_pos)), base_dir.rotated(lerpf(-0.55, 0.55, t)), true, "splitter")
+        splitter_children_spawned_this_run += escape_balls.size() - balls_before_split
+
+func _update_poisoned_blocks(delta: float) -> void:
+    var visuals_dirty := false
+    for grid_variant in poisoned_blocks.keys():
+        var grid: Vector2i = grid_variant
+        if not blocks.has(grid):
+            poisoned_blocks.erase(grid)
+            continue
+        var poison: Dictionary = poisoned_blocks[grid]
+        poison["time"] = float(poison.get("time", 0.0)) - delta
+        poison["tick"] = float(poison.get("tick", 0.0)) - delta
+        if float(poison.get("tick", 0.0)) <= 0.0:
+            poison["tick"] = ESCAPE_BALL_POISON_TICK
+            _damage_block(grid, float(poison.get("damage", 1.0)), true, "ball_poison_tick")
+            visuals_dirty = true
+        if float(poison.get("time", 0.0)) <= 0.0:
+            poisoned_blocks.erase(grid)
+        else:
+            poisoned_blocks[grid] = poison
+    if visuals_dirty:
+        _sync_planet_runtime_views(true, false, "poison_tick")
+
+func _queue_ball_hit_fx(world_pos: Vector2, ball_type: String) -> void:
+    ball_hit_fx.append({"position": world_pos, "timer": 0.18, "color": _get_escape_ball_color(ball_type)})
+    if ball_hit_fx.size() > 48:
+        ball_hit_fx.remove_at(0)
+
+func _get_escape_ball_color(ball_type: String) -> Color:
+    match ball_type:
+        "splitter": return Color(1.0, 0.18, 0.92, 1.0)
+        "poison": return Color(0.22, 1.0, 0.28, 1.0)
+        "pierce": return Color(1.0, 0.42, 0.06, 1.0)
+        _: return Color(0.82, 0.94, 1.0, 1.0)
 
 func _auto_fire_seismic_charge() -> void:
     var perf_start_us := perf_probe_begin()
@@ -4715,6 +5176,20 @@ func _damage_block(pos: Vector2i, damage: float, defer_visual_sync: bool = false
     var target_core_id := int(block_before.get("core_id", -1))
     var target_is_core := int(block_before.get("type", BlockType.NORMAL)) == BlockType.CORE and target_core_id >= 0
     if target_is_core:
+        if cores_destroyed_this_run >= 1:
+            if not warden_lockdown_shown_this_run:
+                warden_lockdown_shown_this_run = true
+                _push_breach_log("[color=#ff896e]WARDEN MESH[/color]  Remaining nodes hard-lock until the capsule banks this sortie.")
+            _mark_lock_flash(pos)
+            perf_probe_end("damage_block", perf_start_us)
+            return {
+                "destroyed": false,
+                "type": BlockType.CORE,
+                "resource": 0.0,
+                "core_id": target_core_id,
+                "shielded": true,
+                "sortie_lockdown": true,
+            }
         if source_is_drone and not _is_core_player_engaged_this_run(target_core_id):
             perf_probe_end("damage_block", perf_start_us)
             return {
@@ -4726,7 +5201,16 @@ func _damage_block(pos: Vector2i, damage: float, defer_visual_sync: bool = false
             }
         if not source_is_drone:
             _mark_core_player_engaged(target_core_id)
+    var hp_before := maxf(0.0, float(block_before.get("hp", 0.0)))
     var result: Dictionary = planet_data.damage_block(pos, damage, false, _core_unlocks_center(), source_is_drone, not source_is_drone)
+    var damage_dealt := 0.0
+    if not bool(result.get("shielded", false)):
+        if bool(result.get("destroyed", false)) or bool(result.get("phase_depleted", false)):
+            damage_dealt = hp_before
+        elif planet_data.blocks.has(pos):
+            damage_dealt = maxf(0.0, hp_before - float(planet_data.blocks.get(pos, {}).get("hp", hp_before)))
+    result["damage_dealt"] = damage_dealt
+    _record_escape_ball_damage(source, result, block_before)
     if breach_chat != null and int(result.get("type", BlockType.NORMAL)) == BlockType.CORE:
         var engaged_core_id := int(result.get("core_id", int(block_before.get("core_id", -1))))
         if engaged_core_id >= 0:
@@ -4749,7 +5233,12 @@ func _damage_block(pos: Vector2i, damage: float, defer_visual_sync: bool = false
         _frame_destroyed_blocks += _estimate_frame_destroyed_block_count(result)
         damaged_cells.erase(pos)
         persistent_destroyed_count += 1
-        destroyed_cells_this_run[pos] = "drone" if source == "mining_drone" else "player"
+        if source == "mining_drone":
+            destroyed_cells_this_run[pos] = "drone"
+        elif source.begins_with("ball_"):
+            destroyed_cells_this_run[pos] = source
+        else:
+            destroyed_cells_this_run[pos] = "player"
         nodes_mined += 1
         if source == "mining_drone":
             mining_drone_nodes_mined += 1
@@ -4813,6 +5302,29 @@ func _damage_block(pos: Vector2i, damage: float, defer_visual_sync: bool = false
         _sync_planet_runtime_views(true, false)
     perf_probe_end("damage_block", perf_start_us)
     return result
+
+func _record_escape_ball_damage(source: String, result: Dictionary, block_before: Dictionary) -> void:
+    if not source.begins_with("ball_"):
+        return
+    var is_poison_tick := source == "ball_poison_tick"
+    var ball_type := "poison" if is_poison_tick else source.trim_prefix("ball_")
+    if not ball_damage_by_type_this_run.has(ball_type):
+        ball_type = "normal"
+    var damage_dealt := maxf(0.0, float(result.get("damage_dealt", 0.0)))
+    ball_damage_this_run += damage_dealt
+    ball_damage_by_type_this_run[ball_type] = float(ball_damage_by_type_this_run.get(ball_type, 0.0)) + damage_dealt
+    if is_poison_tick:
+        poison_ticks_this_run += 1
+    else:
+        ball_impacts_this_run += 1
+    if ball_type == "pierce":
+        breakthrough_hits_this_run += 1
+    var zone := int(block_before.get("zone", -1))
+    if zone >= 0 and zone < 4:
+        ring_zones_reached_this_run[zone] = true
+    if bool(result.get("destroyed", false)):
+        ball_blocks_broken_this_run += 1
+        ball_breaks_by_type_this_run[ball_type] = int(ball_breaks_by_type_this_run.get(ball_type, 0)) + 1
 
 func _estimate_frame_destroyed_block_count(result: Dictionary) -> int:
     if int(result.get("type", BlockType.NORMAL)) != BlockType.CORE:
@@ -5948,7 +6460,7 @@ func _finish_run(returned: bool, reason: String) -> void:
     if returned:
         for pickup in pickups:
             total_money += int(pickup.get("money", 0))
-    var keep_percent := 1.0 if returned else float(runtime_stats.get("salvage_keep", 0.0))
+    var keep_percent := 1.0 if returned else maxf(0.5, float(runtime_stats.get("salvage_keep", 0.0)))
     var money_award := int(round(float(total_money) * keep_percent))
     var xp_award := xp_earned_this_run + mining_drone_xp
     summary_overlay.visible = true
@@ -5979,6 +6491,9 @@ func _finish_run(returned: bool, reason: String) -> void:
         "cargo_ratio": 0.0 if cargo_capacity <= 0 else float(cargo_units) / float(cargo_capacity),
         "cargo_used": cargo_units,
         "cargo_capacity": cargo_capacity,
+        "scrap_award": money_award,
+        "scrap_total": total_money,
+        "scrap_retention_ratio": keep_percent,
         "clear_start_ratio": float(run_start_destroyed_count) / float(maxi(1, total_planet_blocks)),
         "clear_ratio": float(persistent_destroyed_count) / float(maxi(1, total_planet_blocks)),
         "mined_ratio": float(maxi(0, persistent_destroyed_count - run_start_destroyed_count)) / float(maxi(1, total_planet_blocks)),
@@ -5987,6 +6502,20 @@ func _finish_run(returned: bool, reason: String) -> void:
         "nodes_mined": nodes_mined,
         "captured_units": captured_units,
         "drone_captured_units": mining_drone_cargo_units_banked,
+        "ball_impacts": ball_impacts_this_run,
+        "ball_damage": ball_damage_this_run,
+        "ball_damage_by_type": ball_damage_by_type_this_run.duplicate(true),
+        "ball_breaks_by_type": ball_breaks_by_type_this_run.duplicate(true),
+        "ball_blocks_broken": ball_blocks_broken_this_run,
+        "poison_ticks": poison_ticks_this_run,
+        "splitter_children": splitter_children_spawned_this_run,
+        "breakthrough_hits": breakthrough_hits_this_run,
+        "peak_ball_count": peak_ball_count_this_run,
+        "paddle_bounces": paddle_bounces_this_run,
+        "ball_offscreen_recalls": ball_offscreen_recalls_this_run,
+        "peak_ball_speed_mult": peak_ball_speed_mult_this_run,
+        "configured_ball_count": clampi(int(runtime_stats.get("ball_count", 1)), 1, 32),
+        "rings_reached": ring_zones_reached_this_run.size(),
         "node_note": _get_summary_node_note(),
         "map_points": _get_summary_map_points(),
         "map_bounds": _get_summary_map_bounds(),
@@ -6084,7 +6613,7 @@ func _finish_run_save_async(money_award: int, xp_award: int, reason: String) -> 
         "planet_state": planet_snapshot if has_sector_updates else {},
         "remaining_layer_block_counts": _get_live_remaining_layer_block_counts(),
         "defer_planet_state_save": has_sector_updates,
-        "summary_text": "Data Breach Inc. rewards banked: %s cash and %s XP. Return: %s." % [money_award, xp_award, reason],
+        "summary_text": "Prison Planet escape rewards banked: %s scrap and %s XP. Result: %s." % [money_award, xp_award, reason],
         "persistent_clear": _get_persistent_clear_percent(),
         "chat_line_counts": breach_chat.get_persistent_line_counts() if breach_chat != null else persistent_data.get("chat_line_counts", {}),
         "chat_thread_counts": breach_chat.get_persistent_thread_counts() if breach_chat != null else persistent_data.get("chat_thread_counts", {}),
@@ -6398,16 +6927,25 @@ func _move_virtual_cursor_to_demo_core8_button(target: Control) -> void:
 
 func _build_summary_header_text(flight_number: int, reason: String, depth_level: int, money_award: int, total_money: int, xp_award: int, cores_destroyed: int, core_currency: int, epilogue: String) -> String:
     var lines: Array[String] = []
-    lines.append("[b]Flight %d complete[/b]  Return: %s" % [flight_number, reason])
-    lines.append("Depth %d  Cash $%s / total $%s  XP %s  Root kernels %d" % [
+    var retention_percent := 100.0 if total_money <= 0 else (float(money_award) / float(total_money)) * 100.0
+    lines.append("[b]Escape attempt %d complete[/b]  Run ended: %s" % [flight_number, reason])
+    lines.append("Security tier %d  Scrap %s / %s retained (%.0f%%)  XP %s  Warden seals %d" % [
         depth_level,
         _format_large_number(money_award),
         _format_large_number(total_money),
+        retention_percent,
         _format_large_number(xp_award),
         core_currency,
     ])
-    if cores_destroyed > 0:
-        lines.append("Daemon node defeated: %d" % cores_destroyed)
+    lines.append("%s impacts  %s damage  %s blocks broken  Peak %d balls / %.2fx speed  %d/4 rings reached  %d wardens down" % [
+        _format_large_number(ball_impacts_this_run),
+        _format_large_number(int(round(ball_damage_this_run))),
+        _format_large_number(ball_blocks_broken_this_run),
+        peak_ball_count_this_run,
+        peak_ball_speed_mult_this_run,
+        ring_zones_reached_this_run.size(),
+        cores_destroyed,
+    ])
     var epilogue_text := epilogue.strip_edges()
     if epilogue_text != "":
         lines.append(epilogue_text)
@@ -6434,10 +6972,10 @@ func _build_summary_history_rows(value_key: String, current_attempt: Dictionary)
 
 func _get_summary_node_note() -> String:
     if cores_destroyed_this_run > 0:
-        return "Daemon node defeated: +%d root kernel%s." % [cores_destroyed_this_run, "" if cores_destroyed_this_run == 1 else "s"]
-    if nodes_mined <= 0:
-        return "No node defeated this flight."
-    return "No daemon node defeated this flight."
+        return "%d warden%s defeated; +%d seal%s secured." % [cores_destroyed_this_run, "" if cores_destroyed_this_run == 1 else "s", core_currency_earned_this_run, "" if core_currency_earned_this_run == 1 else "s"]
+    if ball_impacts_this_run <= 0:
+        return "No ball made contact before the run ended."
+    return "The wardens held this time. Keep the scrap and rebuild the launcher."
 
 func _format_run_seconds(seconds: float) -> String:
     return "%.1fs" % maxf(0.0, seconds)
@@ -6537,13 +7075,13 @@ func _refresh_hud() -> void:
     var show_release_hud := _should_show_release_hud()
     _apply_release_hud_visibility(show_release_hud)
     var cargo_capacity_text := tr("OPEN_PIT_INF") if editor_debug_unlimited_cargo else str(int(runtime_stats.get("cargo_capacity", 15)))
-    timer_label.text = _trf("OPEN_PIT_HUD_CARGO", [cargo_units, cargo_capacity_text])
+    timer_label.text = "SCRAP LOAD %d / %s  |  BALLS %d" % [cargo_units, cargo_capacity_text, escape_balls.size()]
     var pending_drone_rewards := _get_mining_drone_pending_reward_totals()
     var visible_run_money := cargo_money + mining_drone_money + int(pending_drone_rewards.get("money", 0))
     var visible_run_xp := xp_earned_this_run + mining_drone_xp + int(pending_drone_rewards.get("xp", 0))
     var barrier_text := tr("OPEN_PIT_INF") if editor_debug_unlimited_barrier else str(barriers_left)
     if show_release_hud:
-        cargo_label.text = _trf("OPEN_PIT_HUD_VALUE", [_format_large_number(visible_run_money)])
+        cargo_label.text = "RUN SCRAP %s" % _format_large_number(visible_run_money)
         wallet_label.text = _trf("OPEN_PIT_HUD_BARRIERS_LEFT", [barrier_text])
         if validation_haul_label != null:
             validation_haul_label.visible = validation_autopilot_mode != "" and not run_finished
@@ -6566,7 +7104,7 @@ func _refresh_hud() -> void:
         validation_haul_label.visible = validation_autopilot_mode != "" and not run_finished
         if validation_haul_label.visible:
             validation_haul_label.text = _trf("OPEN_PIT_VALIDATION_ROUND_HAUL", [_format_large_number(visible_run_money)])
-    layer_label.text = _trf("OPEN_PIT_HUD_LAYER", [current_depth_level, current_layer_name, snappedf(_get_persistent_clear_percent(), 0.1)])
+    layer_label.text = "PRISON RING: %s  |  PLANET CLEARED %.1f%%" % [current_layer_name, snappedf(_get_persistent_clear_percent(), 0.1)]
     var active_boosts: Array[String] = []
     if float(active_powerup_timers.get("haste", 0.0)) > 0.0:
         active_boosts.append(_trf("OPEN_PIT_BOOST_HASTE", [int(ceil(active_powerup_timers["haste"]))]))
@@ -6585,7 +7123,7 @@ func _refresh_hud() -> void:
     status_label.text = _trf("OPEN_PIT_HUD_STATUS", [barrier_text, int(runtime_stats.get("drone_count", 0)), int(round(current_power)), int(round(_get_power_capacity())), planet_data.get_alive_cores() if planet_data != null else 0, planet_data.get_total_cores() if planet_data != null else 0])
     var power_state := tr("OPEN_PIT_POWER_ACTIVE") if _is_power_active() else (tr("OPEN_PIT_POWER_READY") if _is_power_ready() else tr("OPEN_PIT_POWER_CHARGING"))
     var fast_suffix := _trf("OPEN_PIT_NO_RENDER_SPEED", [AUTOPILOT_NO_RENDER_STEPS_PER_FRAME]) if autopilot_no_render_enabled else (_trf("OPEN_PIT_FAST_FORWARD_SPEED", [autopilot_fast_forward_steps_per_frame]) if autopilot_fast_forward_enabled else tr("OPEN_PIT_SPEED_CONTROLS"))
-    var control_state := _trf("OPEN_PIT_AUTO_PILOT_STATUS", [autopilot_status, fast_suffix]) if autopilot_enabled else tr("OPEN_PIT_MOVE_CONTROLS")
+    var control_state := _trf("OPEN_PIT_AUTO_PILOT_STATUS", [autopilot_status, fast_suffix]) if autopilot_enabled else "LMB FORWARD  |  RMB REVERSE  |  WASD / ARROWS STRAFE  |  SPACE OVERDRIVE"
     var system_tail := control_state
     if not active_boosts.is_empty():
         system_tail = "%s  |  %s" % [" / ".join(active_boosts), control_state]
@@ -8195,15 +8733,15 @@ func _get_breach_chat_pressure_state() -> Dictionary:
 func _breach_chat_zone_name(zone: int) -> String:
     match zone:
         PLANET_DATA_SCRIPT.Zone.PROXY:
-            return tr("Proxy Cache")
+            return "Blue Cell Ring"
         PLANET_DATA_SCRIPT.Zone.CIPHER:
-            return tr("Cipher Depths")
+            return "Green Guard Ring"
         PLANET_DATA_SCRIPT.Zone.GHOST:
-            return tr("Ghost Sector")
+            return "Amber Labor Ring"
         PLANET_DATA_SCRIPT.Zone.ROOT:
-            return tr("Root Well")
+            return "Violet Lock Ring"
         _:
-            return tr("Kernel Vault")
+            return "Surface Gate"
 
 func _on_final_core_phase_depleted(phase: int) -> void:
     _handle_final_core_phase_transition(phase)
