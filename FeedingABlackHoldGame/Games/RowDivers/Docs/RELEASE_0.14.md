@@ -18,8 +18,11 @@ Both Steam Windows release packages were exported and uploaded successfully:
 | Full | 5520300 | 5520301 | 27387864 |
 | Demo | 5520330 | 5520331 | 27387866 |
 
-The uploads are unassigned builds; neither was set live. No itch builds or store
-pages were changed for this release.
+Both builds are verified live on Steam's default branches. Full activation
+completed December 14, 2026; the demo's Steam Mobile confirmation was approved
+and its default branch was subsequently verified. The full app remains prerelease;
+setting its build live does not release the app for public purchase. No itch
+builds or store pages were changed for this release.
 
 Validation passed: 22 independent packaged-runtime checks per Steam edition and
 14 source pacing checks and 39 controller utility-button checks using the isolated

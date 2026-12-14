@@ -1,7 +1,7 @@
 # RailwayFury / Row Divers
 
 Steam Windows **0.14** full **27387864** and demo **27387866** were built,
-verified and uploaded on December 14, 2026. Both are unassigned builds. This
+verified and uploaded on December 14, 2026. Both are verified live on Steam's default branches. This
 release skips upgrades on first play and advances enemy-free stretches at 3×
 speed. See `FeedingABlackHoldGame/Games/RowDivers/Docs/RELEASE_0.14.md`.
 

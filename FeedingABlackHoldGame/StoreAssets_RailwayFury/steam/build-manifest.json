@@ -1,6 +1,6 @@
 {
   "version": "0.14",
-  "generated_utc": "2026-12-14T18:03:17.094264+00:00",
+  "generated_utc": "2026-12-14T18:55:41.971575+00:00",
   "qa": {
     "steam_full_pack": 22,
     "steam_demo_pack": 22,
@@ -14,7 +14,10 @@
     "full_build": 27387864,
     "demo_build": 27387866,
     "uploaded": true,
-    "set_live": false
+    "set_live": true,
+    "full_live_verified": true,
+    "demo_live_verified": true,
+    "branch": "default"
   },
   "binaries": {
     "Steam/Full/libgodotsteam.windows.template_release.x86_64.dll": {
@@ -23,7 +26,7 @@
     },
     "Steam/Full/RailwayFury.exe": {
       "bytes": 104644608,
-      "sha256": "567e78482384c5754280f53e9edcec1fef1086b5f34ba63d6c1670cdfa770c22"
+      "sha256": "9a046929c11ab315b574080b6e7dbf8e2cbc4986ba58898ebb24db9305366120"
     },
     "Steam/Full/RailwayFury.pck": {
       "bytes": 276363180,

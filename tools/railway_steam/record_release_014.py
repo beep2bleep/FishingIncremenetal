@@ -8,6 +8,8 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--upload-log', type=Path, required=True)
+parser.add_argument('--full-live', action='store_true', help='Use only after verifying the full default branch in Steamworks')
+parser.add_argument('--demo-live', action='store_true', help='Use only after verifying the demo default branch in Steamworks')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 project = root / 'FeedingABlackHoldGame'
@@ -30,7 +32,9 @@ result = {
     'steam': {
         'full_app': 5520300, 'demo_app': 5520330,
         'full_build': int(uploaded['5520300']), 'demo_build': int(uploaded['5520330']),
-        'uploaded': True, 'set_live': False,
+        'uploaded': True, 'set_live': args.full_live and args.demo_live,
+        'full_live_verified': args.full_live, 'demo_live_verified': args.demo_live,
+        'branch': 'default',
     },
     'binaries': {}, 'sources': {},
 }
@@ -49,4 +53,4 @@ text = json.dumps(result, indent=2) + '\n'
 (root / 'Build - RailwayFury/build_manifest_0.14.json').write_text(text, encoding='utf8')
 for name in ['build-manifest.json', 'build-manifest-0.14.json']:
     (project / 'StoreAssets_RailwayFury/steam' / name).write_text(text, encoding='utf8')
-print(f"Recorded Steam 0.14: Full {uploaded['5520300']}, Demo {uploaded['5520330']}; uploaded, not set live.")
+print(f"Recorded Steam 0.14: Full {uploaded['5520300']} live={args.full_live}, Demo {uploaded['5520330']} live={args.demo_live}.")
