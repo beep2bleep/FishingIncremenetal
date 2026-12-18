@@ -228,7 +228,7 @@ func _refresh_text() -> void:
     if title_label != null and is_instance_valid(title_label):
         title_label.text = "DATA BREACH INC.: HACKING INCREMENTAL" if _is_data_breach_inc_mode() else tr(TITLE_TEXT_KEY)
     if subtitle_label != null and is_instance_valid(subtitle_label):
-        subtitle_label.text = "Select a breach route." if _is_data_breach_inc_mode() else tr("PLAY_NEW_MODES")
+        subtitle_label.text = tr("Select a breach route.") if _is_data_breach_inc_mode() else tr("PLAY_NEW_MODES")
     _refresh_game_card_text(vanguard_button, Util.ACTIVE_GAME_VANGUARD)
     _refresh_game_card_text(mining_button, Util.ACTIVE_GAME_MINING)
     _refresh_game_card_text(open_pit_button, Util.ACTIVE_GAME_OPEN_PIT)

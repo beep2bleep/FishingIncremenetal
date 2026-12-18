@@ -246,7 +246,7 @@ func _should_show_deepcore_demo_leaderboard() -> bool:
 
 func _get_leaderboard_panel_title() -> String:
     if Util.is_open_pit_game_active():
-        return "Data Breach Leaderboards"
+        return tr("Data Breach Leaderboards")
     if _should_show_deepcore_demo_leaderboard():
         return tr("DEEPCORE_DEMO_LEADERBOARD_TITLE")
     return tr("MINING_LEADERBOARDS_TITLE")
@@ -1575,26 +1575,26 @@ func _refresh_leaderboard_panel() -> void:
         var board_id: String = str(config.get("id", ""))
         var title_key: String = str(config.get("title_key", "")).strip_edges()
         var description_key: String = str(config.get("description_key", "")).strip_edges()
-        var title: String = tr(title_key) if title_key != "" else str(config.get("title", "Level %d" % level))
+        var title: String = tr(title_key) if title_key != "" else tr(str(config.get("title", "Level %d" % level)))
         lines.append(title)
         if description_key != "":
             lines.append(tr(description_key))
         elif str(config.get("description", "")).strip_edges() != "":
-            lines.append(str(config.get("description", "")).strip_edges())
+            lines.append(tr(str(config.get("description", "")).strip_edges()))
         var local_best: float = _get_local_leaderboard_best_time(board_id, level)
-        lines.append("Your best: %s" % (_format_leaderboard_time(local_best) if local_best >= 0.0 else "--"))
+        lines.append(tr("Your best: %s") % (_format_leaderboard_time(local_best) if local_best >= 0.0 else "--"))
         var status: String = SteamHandler.get_cached_leaderboard_status(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_status") else "Unavailable"
         var score_unit: String = str(config.get("score_unit", "milliseconds"))
         var submitted_score: int = SteamHandler.get_cached_leaderboard_last_submitted_score(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_last_submitted_score") else -1
         if submitted_score >= 0:
-            lines.append("Steam submitted: %s" % _format_leaderboard_score(submitted_score, score_unit))
+            lines.append(tr("Steam submitted: %s") % _format_leaderboard_score(submitted_score, score_unit))
         var top_entries: Array = SteamHandler.get_cached_leaderboard_display_entries(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_display_entries") else []
         var around_entries: Array = SteamHandler.get_cached_leaderboard_around_user_display_entries(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_around_user_display_entries") else []
         var entries_to_show: Array = around_entries if not around_entries.is_empty() else top_entries
         if entries_to_show.is_empty():
-            lines.append("Steam status: %s" % status)
+            lines.append(tr("Steam status: %s") % tr(status))
         else:
-            lines.append("Around You" if not around_entries.is_empty() else "Top 5")
+            lines.append(tr("Around You") if not around_entries.is_empty() else tr("Top 5"))
             var display_rank: int = 1
             for entry_variant: Variant in entries_to_show:
                 if not (entry_variant is Dictionary):
@@ -2922,11 +2922,11 @@ func _open_pit_upgrade_label(upgrade_id: String) -> String:
 func _open_pit_purchase_type_label(currency_kind: String) -> String:
     match currency_kind:
         "cash":
-            return "Cash"
+            return tr("Cash")
         "xp":
             return "XP"
         "core":
-            return "Root"
+            return tr("Root")
         _:
             return currency_kind.capitalize()
 
@@ -2937,17 +2937,17 @@ func _open_pit_format_purchase_cost(currency_kind: String, cost: int) -> String:
         "xp":
             return "%d XP" % cost
         "core":
-            return "%d root" % cost
+            return tr("%d root") % cost
         _:
             return "%d %s" % [cost, currency_kind]
 
 func _open_pit_append_auto_buy_chat(data: Dictionary, bought: Array[Dictionary]) -> void:
     var chat_log: Array = data.get("chat_log", []).duplicate()
     if bought.is_empty():
-        chat_log.append("[color=#8fdcff]AUTO BUY[/color] No affordable upgrades found.")
+        chat_log.append(tr("[color=#8fdcff]AUTO BUY[/color] No affordable upgrades found."))
         data["chat_log"] = chat_log
         return
-    chat_log.append("[color=#8fdcff]AUTO BUY[/color] Bought %d upgrade%s:" % [bought.size(), "" if bought.size() == 1 else "s"])
+    chat_log.append(tr("[color=#8fdcff]AUTO BUY[/color] Upgrades purchased: %d") % bought.size())
     for currency_kind in ["cash", "xp", "core"]:
         for purchase in bought:
             if str(purchase.get("currency", "")) != currency_kind:
@@ -2955,10 +2955,10 @@ func _open_pit_append_auto_buy_chat(data: Dictionary, bought: Array[Dictionary])
             var upgrade_id := str(purchase.get("id", ""))
             var level := int(purchase.get("level", 0))
             var cost := int(purchase.get("cost", 0))
-            chat_log.append("%s  %s  %s  Lv %d" % [
+            chat_log.append(tr("%s  %s  %s  Lv %d") % [
                 _open_pit_purchase_type_label(currency_kind),
                 _open_pit_format_purchase_cost(currency_kind, cost),
-                _open_pit_upgrade_label(upgrade_id),
+                tr(_open_pit_upgrade_label(upgrade_id)),
                 level,
             ])
     data["chat_log"] = chat_log

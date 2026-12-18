@@ -23,15 +23,15 @@ func _draw() -> void:
 	draw_rect(rect, Color(0.25, 0.72, 0.95, 0.55), false, 2.0)
 	match mode:
 		VisualMode.HISTORY_MONEY:
-			_draw_history_chart(rect.grow(-10.0), "money_history", "MONEY, LAST 5 RUNS", "$")
+			_draw_history_chart(rect.grow(-10.0), "money_history", tr("MONEY, LAST 5 RUNS"), "$")
 		VisualMode.HISTORY_XP:
-			_draw_history_chart(rect.grow(-10.0), "xp_history", "XP, LAST 5 RUNS", "")
+			_draw_history_chart(rect.grow(-10.0), "xp_history", tr("XP, LAST 5 RUNS"), "")
 		VisualMode.NODE_CAPTURE:
 			_draw_node_capture_chart(rect.grow(-10.0))
 		VisualMode.MAP_BEFORE:
-			_draw_summary_map(rect.grow(-10.0), "FIREWALL BEFORE", false)
+			_draw_summary_map(rect.grow(-10.0), tr("FIREWALL BEFORE"), false)
 		VisualMode.MAP_AFTER:
-			_draw_summary_map(rect.grow(-10.0), "FIREWALL AFTER", true)
+			_draw_summary_map(rect.grow(-10.0), tr("FIREWALL AFTER"), true)
 		_:
 			_draw_run_graph(rect.grow(-10.0))
 
@@ -43,10 +43,10 @@ func _draw_run_graph(rect: Rect2) -> void:
 	var clear_start_ratio: float = clampf(float(summary_data.get("clear_start_ratio", summary_data.get("clear_ratio", 0.0))), 0.0, 1.0)
 	var clear_ratio: float = clampf(float(summary_data.get("clear_ratio", 0.0)), 0.0, 1.0)
 	var bars := [
-		{"label": "Fuel used", "value": 1.0 - fuel_ratio, "text": "%.1fs of %.1fs" % [mining_time, run_time], "color": Color(0.44, 0.78, 1.0, 0.95)},
-		{"label": "Cargo filled", "value": cargo_ratio, "text": "%d / %d" % [int(summary_data.get("cargo_used", 0)), int(summary_data.get("cargo_capacity", 0))], "color": Color(0.34, 1.0, 0.66, 0.95)},
-		{"label": "Run time", "value": mining_time / run_time, "text": "%.0f%%" % ((mining_time / run_time) * 100.0), "color": Color(1.0, 0.82, 0.38, 0.95)},
-		{"label": "Breach", "value": clear_ratio, "start": clear_start_ratio, "text": "%.2f%% total  +%.2f%%" % [clear_ratio * 100.0, maxf(0.0, clear_ratio - clear_start_ratio) * 100.0], "color": Color(1.0, 0.44, 0.72, 0.95)},
+		{"label": tr("Fuel used"), "value": 1.0 - fuel_ratio, "text": tr("%.1fs of %.1fs") % [mining_time, run_time], "color": Color(0.44, 0.78, 1.0, 0.95)},
+		{"label": tr("Cargo filled"), "value": cargo_ratio, "text": "%d / %d" % [int(summary_data.get("cargo_used", 0)), int(summary_data.get("cargo_capacity", 0))], "color": Color(0.34, 1.0, 0.66, 0.95)},
+		{"label": tr("Run time"), "value": mining_time / run_time, "text": "%.0f%%" % ((mining_time / run_time) * 100.0), "color": Color(1.0, 0.82, 0.38, 0.95)},
+		{"label": tr("Breach"), "value": clear_ratio, "start": clear_start_ratio, "text": tr("%.2f%% total  +%.2f%%") % [clear_ratio * 100.0, maxf(0.0, clear_ratio - clear_start_ratio) * 100.0], "color": Color(1.0, 0.44, 0.72, 0.95)},
 	]
 	var bar_h := maxf(16.0, rect.size.y / 6.0)
 	for idx in range(bars.size()):
@@ -70,14 +70,14 @@ func _draw_run_graph(rect: Rect2) -> void:
 			draw_rect(Rect2(track.position, Vector2(track.size.x * value_ratio, track.size.y)), Color(item.get("color", Color.WHITE)), true)
 		draw_rect(track, Color(0.38, 0.62, 0.78, 0.5), false, 1.0)
 		draw_string(get_theme_default_font(), Vector2(track.end.x + 6.0, y + bar_h * 0.72), str(item.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, value_w, 12, Color(0.94, 0.98, 1.0, 0.94))
-	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), "RUN SHAPE: fuel, cargo, time, breach progress", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 13, Color(0.88, 0.96, 1.0, 0.95))
+	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), tr("RUN SHAPE: fuel, cargo, time, breach progress"), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 13, Color(0.88, 0.96, 1.0, 0.95))
 
 func _draw_history_chart(rect: Rect2, key: String, title: String, prefix: String) -> void:
 	var rows: Array = summary_data.get(key, [])
 	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 14, Color(0.88, 0.96, 1.0, 0.95))
 	var chart_rect := Rect2(rect.position + Vector2(0.0, 24.0), rect.size - Vector2(0.0, 24.0))
 	if rows.is_empty():
-		draw_string(get_theme_default_font(), chart_rect.position + Vector2(8.0, chart_rect.size.y * 0.5), "No run history yet", HORIZONTAL_ALIGNMENT_LEFT, chart_rect.size.x, 14, Color(0.72, 0.82, 0.92, 0.8))
+		draw_string(get_theme_default_font(), chart_rect.position + Vector2(8.0, chart_rect.size.y * 0.5), tr("No run history yet"), HORIZONTAL_ALIGNMENT_LEFT, chart_rect.size.x, 14, Color(0.72, 0.82, 0.92, 0.8))
 		return
 	var max_value := 1.0
 	for row_variant in rows:
@@ -98,15 +98,15 @@ func _draw_history_chart(rect: Rect2, key: String, title: String, prefix: String
 		draw_string(get_theme_default_font(), Vector2(x, chart_rect.end.y - 2.0), "#%d" % int(row.get("flight", idx + 1)), HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(0.76, 0.86, 0.96, 0.9))
 
 func _draw_node_capture_chart(rect: Rect2) -> void:
-	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), "NODES MINED VS CAPTURED", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 14, Color(0.88, 0.96, 1.0, 0.95))
+	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), tr("NODES MINED VS CAPTURED"), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 14, Color(0.88, 0.96, 1.0, 0.95))
 	var mined := float(summary_data.get("nodes_mined", 0))
 	var captured := float(summary_data.get("captured_units", 0))
 	var drone_captured := float(summary_data.get("drone_captured_units", 0))
 	var max_value := maxf(1.0, maxf(mined, captured))
 	var rows := [
-		{"label": "Nodes mined", "value": mined, "color": Color(0.45, 0.84, 1.0, 0.95)},
-		{"label": "Cargo captured", "value": captured, "color": Color(0.46, 1.0, 0.68, 0.95)},
-		{"label": "Drone captured", "value": drone_captured, "color": DRONE_TRACE_COLOR},
+		{"label": tr("Nodes mined"), "value": mined, "color": Color(0.45, 0.84, 1.0, 0.95)},
+		{"label": tr("Cargo captured"), "value": captured, "color": Color(0.46, 1.0, 0.68, 0.95)},
+		{"label": tr("Drone captured"), "value": drone_captured, "color": DRONE_TRACE_COLOR},
 	]
 	var bar_h := 18.0
 	for idx in range(rows.size()):
@@ -128,7 +128,7 @@ func _draw_summary_map(rect: Rect2, title: String, include_run: bool) -> void:
 	draw_rect(map_rect, Color(0.03, 0.06, 0.09, 0.96), true)
 	var points: Array = summary_data.get("map_points", [])
 	if points.is_empty():
-		draw_string(get_theme_default_font(), map_rect.position + Vector2(8.0, map_rect.size.y * 0.5), "No map data", HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x, 14, Color(0.72, 0.82, 0.92, 0.8))
+		draw_string(get_theme_default_font(), map_rect.position + Vector2(8.0, map_rect.size.y * 0.5), tr("No map data"), HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x, 14, Color(0.72, 0.82, 0.92, 0.8))
 		return
 	var bounds: Dictionary = summary_data.get("map_bounds", {})
 	var min_x := float(bounds.get("min_x", -100.0))

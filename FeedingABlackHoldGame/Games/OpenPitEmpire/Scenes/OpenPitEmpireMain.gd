@@ -6545,8 +6545,8 @@ func _move_virtual_cursor_to_demo_core8_button(target: Control) -> void:
 
 func _build_summary_header_text(flight_number: int, reason: String, depth_level: int, money_award: int, total_money: int, xp_award: int, cores_destroyed: int, core_currency: int, epilogue: String) -> String:
     var lines: Array[String] = []
-    lines.append("[b]Flight %d complete[/b]  Return: %s" % [flight_number, reason])
-    lines.append("Depth %d  Cash $%s / total $%s  XP %s  Root kernels %d" % [
+    lines.append(tr("[b]Flight %d complete[/b]  Return: %s") % [flight_number, tr(reason)])
+    lines.append(tr("Depth %d  Cash $%s / total $%s  XP %s  Root kernels %d") % [
         depth_level,
         _format_large_number(money_award),
         _format_large_number(total_money),
@@ -6554,7 +6554,7 @@ func _build_summary_header_text(flight_number: int, reason: String, depth_level:
         core_currency,
     ])
     if cores_destroyed > 0:
-        lines.append("Daemon node defeated: %d" % cores_destroyed)
+        lines.append(tr("Daemon node defeated: %d") % cores_destroyed)
     var epilogue_text := epilogue.strip_edges()
     if epilogue_text != "":
         lines.append(epilogue_text)
@@ -6581,10 +6581,10 @@ func _build_summary_history_rows(value_key: String, current_attempt: Dictionary)
 
 func _get_summary_node_note() -> String:
     if cores_destroyed_this_run > 0:
-        return "Daemon node defeated: +%d root kernel%s." % [cores_destroyed_this_run, "" if cores_destroyed_this_run == 1 else "s"]
+        return tr("Root kernels earned: %d") % cores_destroyed_this_run
     if nodes_mined <= 0:
-        return "No node defeated this flight."
-    return "No daemon node defeated this flight."
+        return tr("No node defeated this flight.")
+    return tr("No daemon node defeated this flight.")
 
 func _format_run_seconds(seconds: float) -> String:
     return "%.1fs" % maxf(0.0, seconds)
