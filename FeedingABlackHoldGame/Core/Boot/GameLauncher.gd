@@ -877,7 +877,11 @@ func _decorate_game_button(button: Button, game_id: String) -> void:
     preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     preview_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     var preview_bg_color := _get_game_card_preview_bg_color(game_id, card_def)
-    preview_panel.add_theme_stylebox_override("panel", _make_preview_style(Color(card_def.get("accent", Color(0.78, 0.84, 0.96, 1.0))), preview_bg_color))
+    var preview_style := _make_preview_style(Color(card_def.get("accent", Color(0.78, 0.84, 0.96, 1.0))), preview_bg_color)
+    var is_banner := game_id == Util.ACTIVE_GAME_OPEN_PIT and _is_data_breach_inc_mode()
+    if is_banner:
+        preview_style.set_content_margin_all(4.0)
+    preview_panel.add_theme_stylebox_override("panel", preview_style)
     if not preview_panel.resized.is_connected(_on_game_card_control_resized):
         preview_panel.resized.connect(_on_game_card_control_resized)
     vbox.add_child(preview_panel)
@@ -887,7 +891,7 @@ func _decorate_game_button(button: Button, game_id: String) -> void:
     texture_rect.position = Vector2.ZERO
     texture_rect.size = Vector2(0.0, GAME_CARD_IMAGE_HEIGHT)
     texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+    texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if is_banner else TextureRect.STRETCH_KEEP_ASPECT
     texture_rect.texture = _get_game_card_texture(game_id)
     preview_panel.add_child(texture_rect)
 
@@ -1159,6 +1163,8 @@ func _fit_game_card_content(button: Button) -> void:
     var available_content_height := target_height - 24.0
     var content_padding := 14.0
 
+    # Let PanelContainer center the banner inside its border on every resize.
+    var is_banner := preview_texture.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     for _i in range(32):
         preview_panel.custom_minimum_size.y = preview_height
         preview_texture.custom_minimum_size.y = preview_height
@@ -1181,7 +1187,8 @@ func _fit_game_card_content(button: Button) -> void:
             continue
         break
 
-    _layout_game_card_preview_texture(button, preview_height)
+    if not is_banner:
+        _layout_game_card_preview_texture(button, preview_height)
 
 func _layout_game_card_preview_texture(button: Button, preview_height: float) -> void:
     var preview_panel := button.get_meta("card_preview_panel", null) as PanelContainer
@@ -1205,12 +1212,6 @@ func _layout_game_card_preview_texture(button: Button, preview_height: float) ->
         return
 
     var game_id := str(button.get_meta("game_id", ""))
-    # The wide language-selector banner includes the wordmark at its left edge.
-    if game_id == Util.ACTIVE_GAME_OPEN_PIT and _is_data_breach_inc_mode():
-        preview_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        preview_texture.position = Vector2.ZERO
-        preview_texture.size = Vector2(panel_width, preview_height)
-        return
     var cover_scale := maxf(panel_width / texture_size.x, preview_height / texture_size.y)
     cover_scale *= _get_game_card_preview_zoom(game_id)
     var fitted_size := texture_size * cover_scale
