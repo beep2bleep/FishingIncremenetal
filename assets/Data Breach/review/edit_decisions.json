@@ -50,13 +50,6 @@
   },
   {
     "output_start": 22.5,
-    "duration": 2.0,
-    "source": "trailerveg.mp4",
-    "source_start": 24.0,
-    "caption": "ONE MORE BREACH"
-  },
-  {
-    "output_start": 24.5,
     "duration": 4.0,
     "source": "C:\\Godot Projects\\FishingIncremental\\assets\\Data Breach\\review\\render_parts\\ending.png",
     "source_start": 0,

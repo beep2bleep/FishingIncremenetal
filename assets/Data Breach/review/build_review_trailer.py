@@ -70,7 +70,6 @@ segments = [
     (9.0, 4.0, "trailerveg.mp4", True, "CUT DEEPER", False, False),
     (248.0, 4.0, "2026-06-04 18-39-30.mp4", True, "CRACK DAEMON CORES", False, False),
     (27.0, 2.5, "trailerveg.mp4", False, "UNLOCK CONNECTED SIDE OPERATIONS", False, False),
-    (24.0, 2.0, "trailerveg.mp4", True, "ONE MORE BREACH", False, False),
     (0, 4.0, ending, False, None, False, False),
 ]
 manifest = []
