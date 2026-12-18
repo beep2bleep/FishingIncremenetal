@@ -87,6 +87,9 @@ func _ready() -> void:
     get_viewport().size_changed.connect(_on_viewport_size_changed)
     _sync_cursor_to_mouse()
 
+func is_scene_enabled() -> bool:
+    return _scene_enabled
+
 func set_scene_enabled(value: bool) -> void:
     _scene_enabled = value
     if _scene_enabled:

@@ -1107,6 +1107,8 @@ func _on_click_mask_focus_exited() -> void :
     pass
 
 func _should_ignore_hover_selection() -> bool:
+    if VirtualCursor.is_scene_enabled():
+        return false
     return Global.game_state == Util.GAME_STATES.UPGRADES \
         and ControllerIcons != null \
         and ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER

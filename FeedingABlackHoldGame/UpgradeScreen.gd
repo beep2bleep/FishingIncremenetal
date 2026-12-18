@@ -283,8 +283,11 @@ var state: int:
 
 
 
+var use_upgrade_cursor := false
+
 func _ready() -> void :
     if Util.is_open_pit_game_active():
+        use_upgrade_cursor = true
         preload("res://Games/OpenPitEmpire/DataBreachTelemetry.gd").ensure(self).enter_stage("upgrades")
     _open_pit_startup_ready_started_msec = Time.get_ticks_msec()
     var ready_step_started_msec := _open_pit_startup_ready_started_msec
@@ -682,6 +685,8 @@ func _process(delta: float) -> void :
 
             ControllerIcons.InputType.CONTROLLER:
 
+                if use_upgrade_cursor:
+                    return
                 if Input.is_action_just_pressed("ui_left"):
                     tech_tree.select_node_in_direction(Vector2.LEFT)
                 elif Input.is_action_just_pressed("ui_right"):
@@ -806,7 +811,10 @@ func update_input(input_type):
                 %"Mouse Drag Tree".show()
             ControllerIcons.InputType.CONTROLLER:
                 %"Pan Tree".hide()
-                %"Navigate DPAD".show()
+                %"Navigate DPAD".visible = not use_upgrade_cursor
+                if use_upgrade_cursor:
+                    %"Mouse Drag Tree".hide()
+                    return
                 %"Mouse Drag Tree".hide()
 
                 if tech_tree.selected_node != null:
@@ -974,7 +982,7 @@ func _on_go_again_pressed() -> void :
 
 
 func _on_tech_tree_selected_node_changed(new_selected_node: TechTreeNode) -> void :
-    if ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
+    if not use_upgrade_cursor and ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
         if new_selected_node != null:
             tech_tree.tween_to_pos( - new_selected_node.position)
         else:
@@ -2130,6 +2138,7 @@ func _launch_battle_at_level(level: int) -> void:
 func _refresh_virtual_cursor_state() -> void:
     VirtualCursor.use_open_pit_orbit_cursor(false)
     var should_enable := is_active and (
+        use_upgrade_cursor or
         ControllerIcons.get_last_input_type() != ControllerIcons.InputType.CONTROLLER
         or _is_battle_level_choice_open()
         or _is_reel_depth_tier_dialog_open()

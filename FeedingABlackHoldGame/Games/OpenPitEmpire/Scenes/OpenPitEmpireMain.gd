@@ -762,7 +762,8 @@ func _ready() -> void:
     editor_debug_unlock_chord_enabled = PROGRESS.has_editor_assists_used()
     if VirtualCursor != null:
         VirtualCursor.use_open_pit_empire_cursor(true)
-        VirtualCursor.set_scene_enabled(true)
+        _sync_ship_input()
+        ControllerIcons.input_type_changed.connect(_sync_ship_input)
     Global.game_state = Util.GAME_STATES.PLAYING
     if validation_rng_seed >= 0:
         rng.seed = validation_rng_seed
@@ -971,6 +972,14 @@ func _exit_tree() -> void:
         VirtualCursor.use_open_pit_empire_cursor(false)
         VirtualCursor.set_scene_enabled(false)
 
+func _sync_ship_input(_type = null, _device = null) -> void:
+    if run_finished or demo_core8_dialog_active or _is_pause_menu_open():
+        return
+    var direct := ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
+    VirtualCursor.set_scene_enabled(not direct)
+    if direct:
+        Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
 func _setup_pause_menu() -> void:
     pause_menu = IN_GAME_PAUSE_MENU_SCRIPT.new()
     pause_menu.name = "InGamePauseMenu"
@@ -1001,6 +1010,7 @@ func _open_pause_menu() -> void:
         return
     ship_vel = Vector2.ZERO
     autopilot_retarget_timer = maxf(autopilot_retarget_timer, AUTOPILOT_RETARGET_INTERVAL)
+    VirtualCursor.set_scene_enabled(true)
     pause_menu.open_menu()
     _refresh_hud_now()
 
@@ -1008,6 +1018,7 @@ func _close_pause_menu() -> void:
     if pause_menu == null:
         return
     pause_menu.close_menu()
+    _sync_ship_input()
 
 func _on_pause_resume_requested() -> void:
     _close_pause_menu()
@@ -1026,6 +1037,10 @@ func _unhandled_input(event: InputEvent) -> void:
     if _handle_pause_menu_input(event):
         return
     if run_finished:
+        return
+    if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+        _try_activate_power(true)
+        get_viewport().set_input_as_handled()
         return
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         if _try_activate_power(true):
@@ -2593,7 +2608,13 @@ func _update_ship(delta: float) -> void:
         return
     var viewport_size := get_viewport_rect().size
     var desired_velocity := Vector2.ZERO
+    var direct := ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
     var keyboard_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+    if direct and ControllerIcons._last_controller >= 0:
+        var device := ControllerIcons._last_controller
+        var stick := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
+        if stick.length() > 0.2:
+            keyboard_dir = stick.normalized() * clampf((stick.length() - 0.2) / 0.8, 0.0, 1.0)
     if keyboard_dir == Vector2.ZERO:
         keyboard_dir = Vector2(
             int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)),
@@ -2609,8 +2630,8 @@ func _update_ship(delta: float) -> void:
         keyboard_dir = _get_autopilot_direction(delta)
         perf_probe_end("update_ship_autopilot", autopilot_start_us)
     if keyboard_dir != Vector2.ZERO:
-        desired_velocity = keyboard_dir.normalized() * effective_speed
-    elif not autopilot_enabled:
+        desired_velocity = (keyboard_dir.limit_length() if direct and not autopilot_enabled else keyboard_dir.normalized()) * effective_speed
+    elif not autopilot_enabled and not direct:
         var screen_center := viewport_size * 0.5
         var mouse_screen := get_viewport().get_mouse_position()
         var offset := mouse_screen - screen_center
@@ -5150,6 +5171,8 @@ func _update_mega_beam(delta: float) -> void:
     var perf_start_us := perf_probe_begin()
     var mouse_world := get_global_mouse_position()
     mega_direction = (mouse_world - ship_pos).normalized() if mouse_world.distance_to(ship_pos) > 10.0 else last_move_dir
+    if ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
+        mega_direction = last_move_dir
     if mega_direction.length() < 0.01:
         mega_direction = Vector2.UP
     mega_beam_hits.clear()
