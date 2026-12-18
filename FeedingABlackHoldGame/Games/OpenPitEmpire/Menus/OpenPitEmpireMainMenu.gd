@@ -2,7 +2,7 @@ extends "res://Main Menu.gd"
 
 const SAVE_PATH := "user://open_pit_empire_save_v1.json"
 const STARFIELD_SCRIPT := preload("res://Games/OpenPitEmpire/Scenes/OpenPitEmpireStarfield.gd")
-const MENU_GAME_IMAGE := preload("res://Games/OpenPitEmpire/Art/event-header-1920x622 - Copy - Copy.png")
+const MENU_GAME_IMAGE := preload("res://Games/OpenPitEmpire/Art/DataBreachTitle.png")
 
 func _ready() -> void:
     super._ready()
@@ -39,10 +39,11 @@ func _install_open_pit_empire_backdrop() -> void:
     starfield.name = "OpenPitEmpireStarfield"
     background_layer.add_child(starfield)
     background_layer.move_child(starfield, background_layer.get_child_count() - 1)
-    var title := get_node_or_null("%MainTitle") as Label
-    if title != null:
-        title.add_theme_font_size_override("font_size", 42)
-        title.add_theme_color_override("font_color", Color(0.86, 0.93, 1.0, 1.0))
+
+func update_color() -> void:
+    var opacity: float = %Logo.modulate.a
+    super.update_color()
+    %Logo.modulate = Color(1, 1, 1, opacity)
 
 func _install_open_pit_empire_menu_image() -> void:
     var pivot := get_node_or_null("Pivot")
@@ -51,10 +52,19 @@ func _install_open_pit_empire_menu_image() -> void:
         if inherited_showcase != null:
             inherited_showcase.queue_free()
 
-    var logo := get_node_or_null("%Logo") as TextureRect
-    if logo == null:
-        return
+    # The capsule includes the title. Keep the inherited menu fade and reserve
+    # the right-hand button column at every viewport size.
+    %MainTitle.hide()
+    var logo: TextureRect = %Logo
+    var frame := logo.get_parent() as MarginContainer
+    frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    frame.offset_right = %"Main Menu Stuff".offset_left
+    for edge in ["left", "right", "top", "bottom"]:
+        frame.add_theme_constant_override("margin_" + edge, 60)
+    logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
     logo.texture = MENU_GAME_IMAGE
     logo.visible = true
     logo.modulate = Color.WHITE
-    logo.custom_minimum_size = Vector2(560.0, 182.0)
