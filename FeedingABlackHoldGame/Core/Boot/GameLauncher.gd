@@ -226,7 +226,7 @@ func _start_game(game_id: String) -> void:
 
 func _refresh_text() -> void:
     if title_label != null and is_instance_valid(title_label):
-        title_label.text = OPEN_PIT_BUTTON_TEXT if _is_data_breach_inc_mode() else tr(TITLE_TEXT_KEY)
+        title_label.text = "DATA BREACH INC.: HACKING INCREMENTAL" if _is_data_breach_inc_mode() else tr(TITLE_TEXT_KEY)
     if subtitle_label != null and is_instance_valid(subtitle_label):
         subtitle_label.text = "Select a breach route." if _is_data_breach_inc_mode() else tr("PLAY_NEW_MODES")
     _refresh_game_card_text(vanguard_button, Util.ACTIVE_GAME_VANGUARD)
@@ -1205,6 +1205,12 @@ func _layout_game_card_preview_texture(button: Button, preview_height: float) ->
         return
 
     var game_id := str(button.get_meta("game_id", ""))
+    # The wide language-selector banner includes the wordmark at its left edge.
+    if game_id == Util.ACTIVE_GAME_OPEN_PIT and _is_data_breach_inc_mode():
+        preview_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        preview_texture.position = Vector2.ZERO
+        preview_texture.size = Vector2(panel_width, preview_height)
+        return
     var cover_scale := maxf(panel_width / texture_size.x, preview_height / texture_size.y)
     cover_scale *= _get_game_card_preview_zoom(game_id)
     var fitted_size := texture_size * cover_scale
@@ -1318,6 +1324,8 @@ func _get_game_card_definition(game_id: String) -> Dictionary:
             }
 
 func _get_game_card_texture(game_id: String) -> Texture2D:
+    if game_id == Util.ACTIVE_GAME_OPEN_PIT and _is_data_breach_inc_mode():
+        return preload("res://Games/OpenPitEmpire/Art/DataBreachTitle.png")
     if game_card_texture_cache.has(game_id):
         return game_card_texture_cache[game_id] as Texture2D
     var card_def: Dictionary = _get_game_card_definition(game_id)
