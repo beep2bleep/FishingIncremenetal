@@ -148,21 +148,22 @@ func _on_joy_connection_changed(device, connected):
 
 func _input(event: InputEvent):
     var virtual_cursor: Node = get_node_or_null("/root/VirtualCursor")
-    if virtual_cursor != null \
-    and virtual_cursor.has_method("is_injecting_mouse_event") \
-    and virtual_cursor.call("is_injecting_mouse_event") \
-    and (event is InputEventMouseMotion or event is InputEventMouseButton):
+    if event is InputEventMouse and virtual_cursor != null and virtual_cursor.call("is_virtual_mouse_event", event):
         return
 
     var input_type = _last_input_type
     var controller = _last_controller
     match event.get_class():
         "InputEventKey", "InputEventMouseButton":
+            if not event.pressed or event.is_echo():
+                return
             input_type = InputType.KEYBOARD_MOUSE
         "InputEventMouseMotion":
-            if _settings.allow_mouse_remap and _test_mouse_velocity(event.relative):
+            if _settings.allow_mouse_remap and not event.relative.is_zero_approx() and _test_mouse_velocity(event.relative):
                 input_type = InputType.KEYBOARD_MOUSE
         "InputEventJoypadButton":
+            if not event.pressed:
+                return
             input_type = InputType.CONTROLLER
             controller = event.device
         "InputEventJoypadMotion":

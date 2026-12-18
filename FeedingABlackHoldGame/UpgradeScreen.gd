@@ -463,6 +463,12 @@ func _return_to_game_launcher() -> void:
 
 func _input(event: InputEvent) -> void :
     if Global.game_state == Util.GAME_STATES.UPGRADES:
+        if use_upgrade_cursor and is_active and state == STATES.SHOWING_TREE and not _is_any_popup_visible():
+            if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+                if go_again_button != null and not go_again_button.disabled and VirtualCursor.is_over_control(go_again_button):
+                    get_viewport().set_input_as_handled()
+                    _on_go_again_pressed()
+                    return
         if _is_editor_return_to_launcher_shortcut(event):
             _return_to_game_launcher()
             get_viewport().set_input_as_handled()

@@ -48,9 +48,9 @@ var _cursor_position := Vector2.ZERO
 var _left_mouse_down := false
 var _right_mouse_down := false
 var _injecting_mouse_event := false
-var _ignore_next_mouse_motion := false
-var _ignore_next_left_mouse_button := false
-var _ignore_next_right_mouse_button := false
+const VIRTUAL_MOUSE_DEVICE := -42
+var _warp_position := Vector2.ZERO
+var _warp_time_ms := -1000
 var _cursor_sprite: TextureRect
 var _cursor_texture: Texture2D
 var _cursor_hotspot := Vector2.ZERO
@@ -100,6 +100,7 @@ func set_scene_enabled(value: bool) -> void:
         _left_mouse_down = false
         _right_mouse_down = false
         _set_virtual_cursor_active(false)
+    _refresh_cursor_display_mode()
 
 func activate_for_controller() -> void:
     if not _scene_enabled:
@@ -119,13 +120,25 @@ func move_to_screen_position(position: Vector2) -> void:
 func move_to_control(control: Control) -> void:
     if control == null or not is_instance_valid(control):
         return
-    move_to_screen_position(control.get_global_rect().get_center())
+    move_to_screen_position(control.get_global_transform_with_canvas() * (control.size * 0.5))
 
 func get_screen_position() -> Vector2:
     return _cursor_position
 
-func is_injecting_mouse_event() -> bool:
-    return _injecting_mouse_event
+func is_over_control(control: Control) -> bool:
+    if not _scene_enabled or not control.is_visible_in_tree():
+        return false
+    var local_position := control.get_global_transform_with_canvas().affine_inverse() * _cursor_position
+    return Rect2(Vector2.ZERO, control.size).has_point(local_position)
+
+func is_virtual_mouse_event(event: InputEvent) -> bool:
+    if not event is InputEventMouse:
+        return false
+    if _injecting_mouse_event or event.device == VIRTUAL_MOUSE_DEVICE:
+        return true
+    # Windows may report the pointer warp after parse_input_event returns.
+    return event is InputEventMouseMotion and Time.get_ticks_msec() - _warp_time_ms <= 100 \
+        and event.position.distance_squared_to(_warp_position) <= 4.0
 
 func use_open_pit_orbit_cursor(enabled: bool) -> void:
     _open_pit_cursor_enabled = enabled
@@ -180,13 +193,12 @@ func burst_open_pit_empire_cursor_sparks(intensity: float = 1.0) -> void:
 func _input(event: InputEvent) -> void:
     if not _scene_enabled:
         return
-    if _injecting_mouse_event:
+    if is_virtual_mouse_event(event):
         return
 
     if event is InputEventMouseMotion:
         var motion_event := event as InputEventMouseMotion
-        if _ignore_next_mouse_motion:
-            _ignore_next_mouse_motion = false
+        if motion_event.relative.is_zero_approx():
             return
         _cursor_position = _clamp_to_viewport(motion_event.position)
         _update_cursor_visual()
@@ -195,12 +207,6 @@ func _input(event: InputEvent) -> void:
 
     if event is InputEventMouseButton:
         var mouse_event := event as InputEventMouseButton
-        if mouse_event.button_index == MOUSE_BUTTON_LEFT and _ignore_next_left_mouse_button:
-            _ignore_next_left_mouse_button = false
-            return
-        if mouse_event.button_index == MOUSE_BUTTON_RIGHT and _ignore_next_right_mouse_button:
-            _ignore_next_right_mouse_button = false
-            return
         _cursor_position = _clamp_to_viewport(mouse_event.position)
         _update_cursor_visual()
         _set_virtual_cursor_active(false)
@@ -277,10 +283,8 @@ func _emit_mouse_motion(previous_position: Vector2, current_position: Vector2) -
 func _emit_mouse_button(button_index: MouseButton, pressed: bool) -> void:
     if button_index == MOUSE_BUTTON_LEFT:
         _left_mouse_down = pressed
-        _ignore_next_left_mouse_button = true
     elif button_index == MOUSE_BUTTON_RIGHT:
         _right_mouse_down = pressed
-        _ignore_next_right_mouse_button = true
 
     var mouse_button := InputEventMouseButton.new()
     mouse_button.button_index = button_index
@@ -291,8 +295,11 @@ func _emit_mouse_button(button_index: MouseButton, pressed: bool) -> void:
     _parse_input_event(mouse_button)
 
 func _parse_input_event(event: InputEvent) -> void:
+    event.device = VIRTUAL_MOUSE_DEVICE
     _injecting_mouse_event = true
-    Input.parse_input_event(event)
+    # Cursor positions are already in viewport units. Applying window stretch
+    # again would shift hover and clicks away from the drawn pointer.
+    get_viewport().push_input(event, true)
     _injecting_mouse_event = false
 
 func _current_button_mask() -> MouseButtonMask:
@@ -318,7 +325,8 @@ func _warp_mouse(position: Vector2) -> void:
     var viewport := get_viewport()
     if viewport == null:
         return
-    _ignore_next_mouse_motion = true
+    _warp_position = position
+    _warp_time_ms = Time.get_ticks_msec()
     viewport.warp_mouse(position)
 
 func _update_cursor_visual() -> void:
@@ -385,3 +393,11 @@ func _is_target_device(device: int) -> bool:
 func _on_viewport_size_changed() -> void:
     _cursor_position = _clamp_to_viewport(_cursor_position)
     _update_cursor_visual()
+    if _scene_enabled and _virtual_cursor_active:
+        _realign_cursor_after_resize.call_deferred()
+
+func _realign_cursor_after_resize() -> void:
+    if not _scene_enabled or not _virtual_cursor_active:
+        return
+    _warp_mouse(_cursor_position)
+    _emit_mouse_motion(_cursor_position, _cursor_position)

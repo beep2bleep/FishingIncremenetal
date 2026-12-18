@@ -310,6 +310,7 @@ var current_layer_depth := 1
 var current_layer_name := ""
 var time_left := 30.0
 var run_finished := false
+var _ship_cursor_hidden := false
 var has_left_spawn := false
 var return_zone_radius := RETURN_ZONE_RADIUS
 var return_zone_timer := 0.0
@@ -469,6 +470,13 @@ var summary_overlay: ColorRect
 var summary_label: RichTextLabel
 var summary_status_label: Label
 var summary_return_button: Button
+var summary_glyph: ControllerGlyph
+var summary_hold_device := -1
+var summary_return_requested := false
+var summary_hold_seconds := 0.0
+var summary_shown_ms := 0
+const SUMMARY_HOLD_SECONDS := 1.0
+var summary_hold_duration := SUMMARY_HOLD_SECONDS
 var summary_save_anim_time := 0.0
 var summary_save_pending := false
 var summary_save_phase := "idle"
@@ -758,7 +766,7 @@ func _ready() -> void:
     var music_player := get_node_or_null("/root/MusicPlayer")
     if music_player != null and music_player.has_method("resume_after_firewall_loading"):
         music_player.resume_after_firewall_loading()
-    Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+    _ship_cursor_hidden = ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
     editor_debug_unlock_chord_enabled = PROGRESS.has_editor_assists_used()
     if VirtualCursor != null:
         VirtualCursor.use_open_pit_empire_cursor(true)
@@ -975,10 +983,45 @@ func _exit_tree() -> void:
 func _sync_ship_input(_type = null, _device = null) -> void:
     if run_finished or demo_core8_dialog_active or _is_pause_menu_open():
         return
-    var direct := ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
-    VirtualCursor.set_scene_enabled(not direct)
-    if direct:
-        Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+    if _type == ControllerIcons.InputType.CONTROLLER:
+        _ship_cursor_hidden = true
+    VirtualCursor.set_scene_enabled(not _ship_cursor_hidden)
+    Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+func _input(event: InputEvent) -> void:
+    if run_finished and not demo_core8_dialog_active and summary_overlay.visible:
+        if event is InputEventMouse and not VirtualCursor.is_virtual_mouse_event(event):
+            if (event is InputEventMouseMotion and not event.relative.is_zero_approx()) or (event is InputEventMouseButton and event.pressed):
+                if ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
+                    ControllerIcons._set_last_input_type(ControllerIcons.InputType.KEYBOARD_MOUSE, -1)
+                if summary_hold_device != -1:
+                    _reset_summary_hold()
+        # A clicks the return button directly, or starts the hold shortcut elsewhere.
+        if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A:
+            get_viewport().set_input_as_handled()
+            if event.pressed and summary_hold_device == -1 and not summary_return_requested:
+                if VirtualCursor.is_over_control(summary_return_button):
+                    _request_summary_return()
+                    return
+                summary_hold_device = event.device
+                var elapsed := (Time.get_ticks_msec() - summary_shown_ms) / 1000.0
+                summary_hold_duration = SUMMARY_HOLD_SECONDS + maxf(0.0, 1.0 - elapsed)
+                if ControllerIcons.get_last_input_type() != ControllerIcons.InputType.CONTROLLER:
+                    ControllerIcons._set_last_input_type(ControllerIcons.InputType.CONTROLLER, event.device)
+            elif not event.pressed and event.device == summary_hold_device:
+                _reset_summary_hold()
+        return
+    if run_finished or demo_core8_dialog_active or _is_pause_menu_open():
+        return
+    if event is InputEventMouseMotion and not event.relative.is_zero_approx() and not VirtualCursor.is_virtual_mouse_event(event):
+        if _ship_cursor_hidden:
+            _ship_cursor_hidden = false
+            _sync_ship_input()
+    elif not _ship_cursor_hidden and (
+        (event is InputEventJoypadButton and event.pressed)
+        or (event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and absf(event.axis_value) > VirtualCursor.STICK_DEADZONE)
+    ):
+        _sync_ship_input(ControllerIcons.InputType.CONTROLLER)
 
 func _setup_pause_menu() -> void:
     pause_menu = IN_GAME_PAUSE_MENU_SCRIPT.new()
@@ -1018,7 +1061,7 @@ func _close_pause_menu() -> void:
     if pause_menu == null:
         return
     pause_menu.close_menu()
-    _sync_ship_input()
+    _sync_ship_input(ControllerIcons.get_last_input_type())
 
 func _on_pause_resume_requested() -> void:
     _close_pause_menu()
@@ -1482,8 +1525,22 @@ func _build_ui() -> void:
     summary_return_button = Button.new()
     summary_return_button.text = tr("OPEN_PIT_RETURN_TO_UPGRADES")
     summary_return_button.custom_minimum_size = Vector2(260.0, 74.0)
-    summary_return_button.pressed.connect(_return_to_upgrades)
+    summary_return_button.pressed.connect(_request_summary_return)
+    summary_return_button.focus_mode = Control.FOCUS_NONE
     summary_vbox.add_child(summary_return_button)
+    summary_glyph = preload("res://Controller Glyph.tscn").instantiate() as ControllerGlyph
+    var confirm_icon := ControllerIconTexture.new()
+    confirm_icon.path = "joypad/a"
+    summary_glyph.texture = confirm_icon
+    summary_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    (summary_glyph.get_node("Panel") as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+    summary_return_button.add_child(summary_glyph)
+    summary_glyph.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+    summary_glyph.offset_left = 24.0
+    summary_glyph.offset_right = 66.0
+    summary_glyph.offset_top = -21.0
+    summary_glyph.offset_bottom = 21.0
+    summary_glyph.draw.connect(_draw_summary_hold)
 
     _build_editor_debug_panel(panel_style)
 
@@ -2608,7 +2665,7 @@ func _update_ship(delta: float) -> void:
         return
     var viewport_size := get_viewport_rect().size
     var desired_velocity := Vector2.ZERO
-    var direct := ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
+    var direct := _ship_cursor_hidden
     var keyboard_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
     if direct and ControllerIcons._last_controller >= 0:
         var device := ControllerIcons._last_controller
@@ -5171,7 +5228,7 @@ func _update_mega_beam(delta: float) -> void:
     var perf_start_us := perf_probe_begin()
     var mouse_world := get_global_mouse_position()
     mega_direction = (mouse_world - ship_pos).normalized() if mouse_world.distance_to(ship_pos) > 10.0 else last_move_dir
-    if ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
+    if _ship_cursor_hidden:
         mega_direction = last_move_dir
     if mega_direction.length() < 0.01:
         mega_direction = Vector2.UP
@@ -5997,6 +6054,10 @@ func _finish_run(returned: bool, reason: String) -> void:
         if returned:
             retention_telemetry.milestone("first_extraction")
     summary_overlay.visible = true
+    summary_return_requested = false
+    summary_shown_ms = Time.get_ticks_msec()
+    _reset_summary_hold()
+    VirtualCursor.set_scene_enabled(true)
     summary_save_anim_time = 0.0
     summary_save_pending = true
     summary_save_phase = "prepare"
@@ -6054,8 +6115,8 @@ func _finish_run(returned: bool, reason: String) -> void:
             epilogue
         )
     if summary_return_button != null:
-        summary_return_button.disabled = true
-        summary_return_button.text = tr("OPEN_PIT_SAVING")
+        summary_return_button.disabled = false
+        summary_return_button.text = tr("OPEN_PIT_RETURN_TO_UPGRADES")
     if summary_status_label != null:
         summary_status_label.text = tr("OPEN_PIT_PREPARING_SAVE_DOTS")
     _dump_run_perf_snapshot_to_console(returned, reason, money_award)
@@ -6078,7 +6139,44 @@ func _save_planet_snapshot() -> void:
             planet_data.mark_saved_sections_clean(dirty_sections.keys())
     PROGRESS.save_runtime_planet_data(current_depth_level, planet_data)
 
+func _request_summary_return() -> void:
+    if summary_return_requested or demo_core8_dialog_active:
+        return
+    _reset_summary_hold()
+    summary_return_button.disabled = true
+    if summary_save_pending:
+        summary_return_requested = true
+        summary_return_button.text = tr("OPEN_PIT_SAVING")
+    else:
+        _return_to_upgrades()
+
+func _draw_summary_hold() -> void:
+    var center := summary_glyph.size * 0.5
+    summary_glyph.draw_arc(center, 26.0, 0.0, TAU, 64, Color(0.15, 0.34, 0.34), 4.0, true)
+    var fraction := minf(summary_hold_seconds / summary_hold_duration, 1.0)
+    if fraction > 0.0:
+        summary_glyph.draw_arc(center, 26.0, -PI / 2, -PI / 2 + TAU * fraction, 64, Color(0.25, 1.0, 0.8), 4.0, true)
+
+func _reset_summary_hold() -> void:
+    summary_hold_device = -1
+    summary_hold_seconds = 0.0
+    summary_glyph.queue_redraw()
+
 func _update_finish_summary(delta: float) -> void:
+    if summary_return_requested and not summary_save_pending and not demo_core8_dialog_active:
+        summary_return_requested = false
+        summary_return_button.disabled = true
+        _return_to_upgrades()
+        return
+    if summary_hold_device != -1:
+        if demo_core8_dialog_active or not Input.is_joy_button_pressed(summary_hold_device, JOY_BUTTON_A):
+            _reset_summary_hold()
+        else:
+            summary_hold_seconds += delta
+            summary_glyph.queue_redraw()
+            if summary_hold_seconds >= summary_hold_duration:
+                _request_summary_return()
+                return
     if not summary_save_pending:
         return
     summary_save_anim_time += delta

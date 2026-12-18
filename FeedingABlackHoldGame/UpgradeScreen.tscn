@@ -502,6 +502,7 @@ always_show = true
 enabled = false
 
 [node name="Go Again" parent="CanvasLayer2/VBoxContainer/Bottom Bar/MarginContainer/HBoxContainer/MarginContainer2/VBoxContainer/HBoxContainer" instance=ExtResource("14")]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
 size_flags_horizontal = 8
