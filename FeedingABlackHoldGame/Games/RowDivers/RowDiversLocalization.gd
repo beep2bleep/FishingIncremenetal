@@ -4,14 +4,31 @@ const CATALOG_PATH = "res://Games/RowDivers/Translations/catalog.json"
 var translations: Array[Translation] = []
 var initialized = false
 
+# Godot can select either resource when two translations share a locale.
+# Keep one lookup per language and use the shared UI as a fallback.
+class RailwayTranslation extends Translation:
+	var railway_messages: Dictionary
+	var shared: Translation
+
+	func _get_message(source: StringName, context: StringName) -> StringName:
+		if railway_messages.has(source):
+			return railway_messages[source]
+		return shared.get_message(source, context) if shared else &""
+
 func _ready() -> void:
 	if not Util.is_row_divers_game_active(): return
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CATALOG_PATH))
+	var shared_by_locale := {}
+	for path in ProjectSettings.get_setting("internationalization/locale/translations", []):
+		var shared := load(path) as Translation
+		if shared and catalog.has(shared.locale):
+			shared_by_locale[shared.locale] = shared
+			TranslationServer.remove_translation(shared)
 	for locale in catalog:
-		var translation := Translation.new()
+		var translation := RailwayTranslation.new()
 		translation.locale = locale
-		for source in catalog[locale]:
-			translation.add_message(source, catalog[locale][source])
+		translation.railway_messages = catalog[locale]
+		translation.shared = shared_by_locale.get(locale)
 		TranslationServer.add_translation(translation)
 		translations.append(translation)
 	initialized = true
@@ -37,3 +54,8 @@ func _configure_fonts() -> void:
 		# Web uses the same fallback for every supported language.
 		if font.fallbacks != fallbacks:
 			font.fallbacks = fallbacks
+
+func _exit_tree() -> void:
+	# Release scripted lookups before Godot tears down the script runtime.
+	for translation in translations:
+		TranslationServer.remove_translation(translation)

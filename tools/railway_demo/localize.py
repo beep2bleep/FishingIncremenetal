@@ -183,7 +183,14 @@ def main():
     global REFRESH
     parser = argparse.ArgumentParser()
     parser.add_argument('--refresh', action='store_true', help='Retranslate the entire catalog, retaining reviewed terminology overrides.')
-    REFRESH = parser.parse_args().refresh
+    parser.add_argument('--check', action='store_true', help='Audit current messages without rewriting translations.')
+    args = parser.parse_args()
+    if args.check:
+        source = sources()
+        audit_catalog(source, json.loads((OUT/'catalog.json').read_text(encoding='utf8')))
+        print(f'Validated {len(source)} messages in {len(LOCALES)} languages.')
+        return
+    REFRESH = args.refresh
     OUT.mkdir(exist_ok=True)
     source=sources()
     (OUT/'sources.json').write_text(json.dumps(source,ensure_ascii=False,indent=2),encoding='utf8')
