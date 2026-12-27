@@ -10,7 +10,7 @@ const MOUSE_TOOLTIP_EXTRA_OFFSET: float = 18.0
 const TOOLTIP_GROUP: StringName = &"tech_tree_tooltips"
 const MINING_PROGRESS_SCRIPT = preload("res://Games/Mining/MiningProgress.gd")
 const OPEN_PIT_PROGRESS_SCRIPT = preload("res://Games/OpenPitEmpire/OpenPitEmpireProgress.gd")
-var OPEN_PIT_ORBIT_PROGRESS_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd")
+var OPEN_PIT_ORBIT_PROGRESS_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd") if ResourceLoader.exists("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd") else null
 const RED_SKY_PROGRESS_SCRIPT = preload("res://Games/RedSkyDefense/RedSkyProgress.gd")
 const TURKEY_PROGRESS_SCRIPT = preload("res://Games/Turkey/TurkeyProgress.gd")
 var REEL_INTO_DARKNESS_PROGRESS_SCRIPT = load("res://Games/ReelIntoDarkness/ReelIntoDarknessProgress.gd")
@@ -385,7 +385,7 @@ func _on_click_mask_gui_input(event: InputEvent) -> void:
         return
     var upgrade_screen := _get_active_upgrade_screen()
     if upgrade_screen != null and upgrade_screen.has_method("request_editor_sell_for_node"):
-        upgrade_screen.call("request_editor_sell_for_node", self, get_viewport().get_mouse_position())
+        upgrade_screen.call("request_editor_sell_for_node", self, VirtualCursor.get_pointer_position())
         get_viewport().set_input_as_handled()
 
 func _purchase_upgrade() -> void:
@@ -900,13 +900,13 @@ func _is_cursor_over_click_mask() -> bool:
     return false
 
 func _is_cursor_over_tooltip_area() -> bool:
-    return %"Tool Tip".visible and (_is_cursor_over_tooltip() or _point_in_control_rect(%"Tool Tip", get_viewport().get_mouse_position()))
+    return %"Tool Tip".visible and (_is_cursor_over_tooltip() or _point_in_control_rect(%"Tool Tip", VirtualCursor.get_pointer_position()))
 
 func _is_cursor_over_node_area() -> bool:
-    return _is_cursor_over_click_mask() or cached_node_hover_rect.has_point(get_viewport().get_mouse_position())
+    return _is_cursor_over_click_mask() or cached_node_hover_rect.has_point(VirtualCursor.get_pointer_position())
 
 func _is_any_tooltip_hovered_by_cursor() -> bool:
-    return _get_tooltip_owner_at_screen_position(get_viewport().get_mouse_position()) != null
+    return _get_tooltip_owner_at_screen_position(VirtualCursor.get_pointer_position()) != null
 
 func _get_hover_locked_tooltip_owner() -> TechTreeNode:
     for node: Node in get_tree().get_nodes_in_group(TOOLTIP_GROUP):
@@ -1063,7 +1063,7 @@ func _on_click_mask_mouse_entered() -> void :
         return
     if is_hovering_node and _is_highlighted:
         return
-    var tooltip_owner_under_cursor: TechTreeNode = _get_tooltip_owner_at_screen_position(get_viewport().get_mouse_position())
+    var tooltip_owner_under_cursor: TechTreeNode = _get_tooltip_owner_at_screen_position(VirtualCursor.get_pointer_position())
     if tooltip_owner_under_cursor != null and tooltip_owner_under_cursor != self:
         return
     var active_tooltip_owner: TechTreeNode = _get_active_tooltip_owner()
@@ -1089,7 +1089,7 @@ func _on_click_mask_mouse_exited() -> void :
 func _on_click_mask_focus_entered() -> void :
     if _should_ignore_hover_selection():
         return
-    var tooltip_owner_under_cursor: TechTreeNode = _get_tooltip_owner_at_screen_position(get_viewport().get_mouse_position())
+    var tooltip_owner_under_cursor: TechTreeNode = _get_tooltip_owner_at_screen_position(VirtualCursor.get_pointer_position())
     if tooltip_owner_under_cursor != null and tooltip_owner_under_cursor != self:
         return
     var active_tooltip_owner: TechTreeNode = _get_active_tooltip_owner()

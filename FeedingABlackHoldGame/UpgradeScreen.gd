@@ -8,8 +8,8 @@ const MINING_PROGRESS_SCRIPT = preload("res://Games/Mining/MiningProgress.gd")
 const MINING_UPGRADE_TREE_ADAPTER_SCRIPT = preload("res://Games/Mining/MiningUpgradeTreeAdapter.gd")
 const OPEN_PIT_PROGRESS_SCRIPT = preload("res://Games/OpenPitEmpire/OpenPitEmpireProgress.gd")
 const OPEN_PIT_UPGRADE_TREE_ADAPTER_SCRIPT = preload("res://Games/OpenPitEmpire/OpenPitEmpireUpgradeTreeAdapter.gd")
-var OPEN_PIT_ORBIT_PROGRESS_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd")
-var OPEN_PIT_ORBIT_UPGRADE_TREE_ADAPTER_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitUpgradeTreeAdapter.gd")
+var OPEN_PIT_ORBIT_PROGRESS_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd") if ResourceLoader.exists("res://Games/OpenPitOrbit/OpenPitOrbitProgress.gd") else null
+var OPEN_PIT_ORBIT_UPGRADE_TREE_ADAPTER_SCRIPT = load("res://Games/OpenPitOrbit/OpenPitOrbitUpgradeTreeAdapter.gd") if ResourceLoader.exists("res://Games/OpenPitOrbit/OpenPitOrbitUpgradeTreeAdapter.gd") else null
 const RED_SKY_PROGRESS_SCRIPT = preload("res://Games/RedSkyDefense/RedSkyProgress.gd")
 const RED_SKY_UPGRADE_TREE_ADAPTER_SCRIPT = preload("res://Games/RedSkyDefense/RedSkyUpgradeTreeAdapter.gd")
 const TURKEY_PROGRESS_SCRIPT = preload("res://Games/Turkey/TurkeyProgress.gd")
@@ -464,6 +464,11 @@ func _return_to_game_launcher() -> void:
 func _input(event: InputEvent) -> void :
     if Global.game_state == Util.GAME_STATES.UPGRADES:
         if use_upgrade_cursor and is_active and state == STATES.SHOWING_TREE and not _is_any_popup_visible():
+            if event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+                # Poll held buttons below without moving GUI focus.
+                _pan_device = event.device
+                get_viewport().set_input_as_handled()
+                return
             if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
                 tech_tree.zoom_by(0.18 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -0.18)
                 get_viewport().set_input_as_handled()
@@ -681,12 +686,34 @@ func update_colors():
         %"GPUParticles2D2 Dark".modulate = Color(0.02, 0.07, 0.12, 0.58)
 
 
+var _pan_device := -1
+
+func _pan_upgrade_tree(device: int, delta: float) -> void:
+    var pan := Vector2(
+        int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)),
+        int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)) - int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP))
+    )
+    if pan.is_zero_approx():
+        _pan_device = -1
+        var stick := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
+        var point := VirtualCursor.get_screen_position()
+        var end := get_viewport().get_visible_rect().size - Vector2.ONE
+        # Require outward pressure, so leaving the cursor parked never pans.
+        for axis in 2:
+            if (point[axis] <= 0.0 and stick[axis] < -0.2) or (point[axis] >= end[axis] and stick[axis] > 0.2):
+                pan[axis] = stick[axis]
+    if not pan.is_zero_approx():
+        tech_tree.move_tech_tree(-pan.limit_length() * scroll_speed * delta)
+        VirtualCursor.refresh_hover()
+
 func _process(delta: float) -> void :
     _poll_battle_level_choice_controller(delta)
     _refresh_mining_time_label()
     if is_active == true and state == STATES.SHOWING_TREE:
         if use_upgrade_cursor and Global.game_state == Util.GAME_STATES.UPGRADES and not _is_any_popup_visible():
             var device := ControllerIcons._last_controller
+            if _pan_device >= 0 or device >= 0:
+                _pan_upgrade_tree(_pan_device if _pan_device >= 0 else device, delta)
             if device >= 0:
                 var axis := -Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
                 if absf(axis) > 0.2:

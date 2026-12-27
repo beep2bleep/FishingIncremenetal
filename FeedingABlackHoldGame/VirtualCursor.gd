@@ -95,10 +95,12 @@ func is_scene_enabled() -> bool:
     return _scene_enabled
 
 func set_scene_enabled(value: bool, always_draw_pointer := false) -> void:
+    var keep_position := _scene_enabled and _always_draw_pointer and always_draw_pointer
     _always_draw_pointer = value and always_draw_pointer
     _scene_enabled = value
     if _scene_enabled:
-        _sync_cursor_to_mouse()
+        if not keep_position:
+            _sync_cursor_to_mouse()
         if ControllerIcons != null and ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
             _set_virtual_cursor_active(true)
     else:
@@ -126,6 +128,9 @@ func move_to_control(control: Control) -> void:
     if control == null or not is_instance_valid(control):
         return
     move_to_screen_position(control.get_global_transform_with_canvas() * (control.size * 0.5))
+
+func get_pointer_position() -> Vector2:
+    return _cursor_position if _always_draw_pointer else get_viewport().get_mouse_position()
 
 func get_screen_position() -> Vector2:
     return _cursor_position
@@ -261,6 +266,9 @@ func _process(delta: float) -> void:
         Input.get_joy_axis(device, JOY_AXIS_LEFT_X),
         Input.get_joy_axis(device, JOY_AXIS_LEFT_Y)
     )
+    _move_stick(stick, delta)
+
+func _move_stick(stick: Vector2, delta: float) -> void:
     var stick_length := stick.length()
     if stick_length < STICK_DEADZONE:
         return
@@ -279,6 +287,10 @@ func _process(delta: float) -> void:
     _warp_mouse(_cursor_position)
     _emit_mouse_motion(previous_position, _cursor_position)
     _update_cursor_visual()
+
+func refresh_hover() -> void:
+    if _scene_enabled and _always_draw_pointer:
+        _emit_mouse_motion(_cursor_position, _cursor_position)
 
 func _emit_mouse_motion(previous_position: Vector2, current_position: Vector2) -> void:
     var motion := InputEventMouseMotion.new()
@@ -330,6 +342,10 @@ func _sync_cursor_to_mouse() -> void:
     _update_cursor_visual()
 
 func _warp_mouse(position: Vector2) -> void:
+    # Menus inject viewport-local events. A window warp can round-trip through
+    # Proton at a different scale and move the cursor back inside the viewport.
+    if _always_draw_pointer:
+        return
     var viewport := get_viewport()
     if viewport == null:
         return

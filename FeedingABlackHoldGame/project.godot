@@ -56,6 +56,7 @@ gdscript/warnings/unused_signal=0
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 mouse_cursor/custom_image="uid://dn32a26n8jhcq"
 
 [dotnet]
@@ -72,14 +73,14 @@ enabled=PackedStringArray("res://addons/controller_icons/plugin.cfg")
 
 [gameanalytics]
 
-build="v1.3.2-controller.6"
+build="v1.3.2-controller.7"
 game_key="de9707a68cd6fe69f19a31bf0c9efc3a"
 secret_key="705c5804eacaa943ebf386f91feec118cf4a01f2"
 info_log=true
 
 [global]
 
-Build="v1.3.2-controller.6"
+Build="v1.3.2-controller.7"
 Demo=false
 DemoWishlistUrl="https://store.steampowered.com/app/4671270/Data_Breach_Inc/"
 ShowAllModesInBuild=true

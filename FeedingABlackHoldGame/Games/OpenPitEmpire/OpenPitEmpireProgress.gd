@@ -79,14 +79,16 @@ static func load_data() -> Dictionary:
         return _cached_data.duplicate(true)
     _print_startup_profile("progress_load_begin")
     var data: Dictionary = get_default_data()
-    if FileAccess.file_exists(SAVE_PATH):
-        var read_started_msec := Time.get_ticks_msec()
-        var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-        if file != null:
-            var parsed: Variant = JSON.parse_string(file.get_as_text())
-            if parsed is Dictionary:
-                data = data.merged(parsed, true)
-        _print_startup_profile("progress_read_main_save", Time.get_ticks_msec() - read_started_msec)
+    var read_started_msec := Time.get_ticks_msec()
+    for path in [SAVE_PATH, SAVE_PATH + ".tmp", SAVE_PATH + ".bak"]:
+        var parsed: Variant = _read_json(path)
+        if _valid_progress(parsed):
+            data.merge(parsed, true)
+            if path != SAVE_PATH:
+                push_warning("Restoring progress from " + path)
+                _write_json(SAVE_PATH, parsed)
+            break
+    _print_startup_profile("progress_read_main_save", Time.get_ticks_msec() - read_started_msec)
     data["wallet"] = max(0, int(data.get("wallet", 0)))
     data["xp_currency"] = max(0, int(data.get("xp_currency", 0)))
     if not (data.get("upgrades", {}) is Dictionary):
@@ -955,11 +957,33 @@ static func _read_json(path: String) -> Variant:
         return null
     return JSON.parse_string(file.get_as_text())
 
+static func _valid_progress(data: Variant) -> bool:
+    return data is Dictionary and data.has("wallet") and data.get("upgrades") is Dictionary
+
 static func _write_json(path: String, data: Variant) -> void:
-    var file := FileAccess.open(path, FileAccess.WRITE)
-    if file == null:
+    # Keep the same user:// path across releases. Stage the complete JSON before
+    # replacing either copy, including when recovering an interrupted save.
+    var temp := path + ".tmp"
+    var backup := path + ".bak"
+    if not _valid_progress(data):
+        push_error("Refusing to write incomplete progress")
         return
-    file.store_string(JSON.stringify(data, "\t"))
+    var payload := JSON.stringify(data, "\t")
+    var file := FileAccess.open(temp, FileAccess.WRITE)
+    if file == null:
+        push_error("Cannot stage progress: " + error_string(FileAccess.get_open_error()))
+        return
+    file.store_string(payload)
+    file.close()
+    if FileAccess.get_file_as_string(temp) != payload:
+        push_error("Progress write incomplete, keeping previous save")
+        return
+    if DirAccess.rename_absolute(temp, path) != OK:
+        push_error("Cannot replace progress file, keeping staged copy")
+        return
+    # Mirror the latest successful save, including an intentional reset.
+    if DirAccess.copy_absolute(path, backup + ".tmp") != OK or DirAccess.rename_absolute(backup + ".tmp", backup) != OK:
+        push_warning("Could not refresh progress backup")
 
 static func _thread_write_planet_state(state: Dictionary) -> bool:
     return _write_planet_state_binary(state)
