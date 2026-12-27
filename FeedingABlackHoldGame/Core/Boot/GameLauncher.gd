@@ -940,7 +940,7 @@ func _ensure_game_card_lock_overlay(button: Button) -> void:
     if button.has_meta("card_lock_band"):
         var existing_lock_band := button.get_meta("card_lock_band", null) as PanelContainer
         if existing_lock_band != null and is_instance_valid(existing_lock_band):
-            button.move_child(existing_lock_band, button.get_child_count() - 1)
+            existing_lock_band.move_to_front()
         return
     var lock_band := PanelContainer.new()
     lock_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -955,7 +955,22 @@ func _ensure_game_card_lock_overlay(button: Button) -> void:
     lock_band.rotation_degrees = -10.0
     lock_band.visible = false
     lock_band.add_theme_stylebox_override("panel", _make_demo_lock_band_style())
-    button.add_child(lock_band)
+    if button == red_sky_button and _is_data_breach_inc_mode():
+        # Keep the stamp centered on the artwork as the title and detail wrap.
+        var preview := button.get_meta("card_preview_panel") as PanelContainer
+        var overlay := Control.new()
+        overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        preview.add_child(overlay)
+        lock_band.anchor_left = 0.20
+        lock_band.anchor_right = 0.80
+        lock_band.anchor_top = 0.26
+        lock_band.anchor_bottom = 0.74
+        lock_band.grow_vertical = Control.GROW_DIRECTION_BOTH
+        lock_band.rotation_degrees = -6.0
+        lock_band.resized.connect(func(): lock_band.pivot_offset = lock_band.size * 0.5)
+        overlay.add_child(lock_band)
+    else:
+        button.add_child(lock_band)
 
     var lock_margin := MarginContainer.new()
     lock_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -985,6 +1000,8 @@ func _ensure_game_card_lock_overlay(button: Button) -> void:
 
 func _set_game_card_lock(button: Button, locked: bool, text: String = "") -> void:
     if button == null or not is_instance_valid(button):
+        return
+    if button == red_sky_button and _is_data_breach_inc_mode() and not button.has_meta("card_preview_panel"):
         return
     _ensure_game_card_lock_overlay(button)
     var lock_band := button.get_meta("card_lock_band", null) as PanelContainer
