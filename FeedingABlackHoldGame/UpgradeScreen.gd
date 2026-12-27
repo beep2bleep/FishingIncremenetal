@@ -464,6 +464,10 @@ func _return_to_game_launcher() -> void:
 func _input(event: InputEvent) -> void :
     if Global.game_state == Util.GAME_STATES.UPGRADES:
         if use_upgrade_cursor and is_active and state == STATES.SHOWING_TREE and not _is_any_popup_visible():
+            if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+                tech_tree.zoom_by(0.18 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -0.18)
+                get_viewport().set_input_as_handled()
+                return
             if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
                 if go_again_button != null and not go_again_button.disabled and VirtualCursor.is_over_control(go_again_button):
                     get_viewport().set_input_as_handled()
@@ -681,6 +685,12 @@ func _process(delta: float) -> void :
     _poll_battle_level_choice_controller(delta)
     _refresh_mining_time_label()
     if is_active == true and state == STATES.SHOWING_TREE:
+        if use_upgrade_cursor and Global.game_state == Util.GAME_STATES.UPGRADES and not _is_any_popup_visible():
+            var device := ControllerIcons._last_controller
+            if device >= 0:
+                var axis := -Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
+                if absf(axis) > 0.2:
+                    tech_tree.zoom_by(signf(axis) * (absf(axis) - 0.2) / 0.8 * 1.8 * delta)
 
         match ControllerIcons.get_last_input_type():
             ControllerIcons.InputType.KEYBOARD_MOUSE:
@@ -2149,7 +2159,7 @@ func _refresh_virtual_cursor_state() -> void:
         or _is_battle_level_choice_open()
         or _is_reel_depth_tier_dialog_open()
     )
-    VirtualCursor.set_scene_enabled(should_enable)
+    VirtualCursor.set_scene_enabled(should_enable, use_upgrade_cursor)
 
 func _sync_battle_level_choice_from_input(max_level: int) -> void:
     if battle_level_choice_line_edit == null:

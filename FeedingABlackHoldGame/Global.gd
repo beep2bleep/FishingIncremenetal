@@ -71,6 +71,8 @@ func ensure_default_game_mode_data():
 
 
 func update_input_stuff(input_type: ControllerIcons.InputType):
+    if VirtualCursor != null and VirtualCursor.is_pointer_forced():
+        return
     match input_type:
         ControllerIcons.InputType.KEYBOARD_MOUSE:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -115,6 +117,8 @@ func clear_upgrade_tree_cache() -> void:
 
 
 func update_mouse():
+    if VirtualCursor != null and VirtualCursor.is_pointer_forced():
+        return
 
     if ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER:
         if Util.is_standalone_battle_mouse_managed() and game_state == Util.GAME_STATES.PLAYING:

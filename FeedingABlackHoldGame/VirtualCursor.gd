@@ -43,6 +43,7 @@ void fragment() {
 """
 
 var _scene_enabled := false
+var _always_draw_pointer := false
 var _virtual_cursor_active := false
 var _cursor_position := Vector2.ZERO
 var _left_mouse_down := false
@@ -87,10 +88,14 @@ func _ready() -> void:
     get_viewport().size_changed.connect(_on_viewport_size_changed)
     _sync_cursor_to_mouse()
 
+func is_pointer_forced() -> bool:
+    return _always_draw_pointer
+
 func is_scene_enabled() -> bool:
     return _scene_enabled
 
-func set_scene_enabled(value: bool) -> void:
+func set_scene_enabled(value: bool, always_draw_pointer := false) -> void:
+    _always_draw_pointer = value and always_draw_pointer
     _scene_enabled = value
     if _scene_enabled:
         _sync_cursor_to_mouse()
@@ -227,6 +232,9 @@ func _input(event: InputEvent) -> void:
         if joy_button.button_index == JOY_BUTTON_A:
             _set_virtual_cursor_active(true)
             _emit_mouse_button(MOUSE_BUTTON_LEFT, joy_button.pressed)
+            if _always_draw_pointer:
+                # Don't also activate a different button with keyboard focus.
+                get_viewport().set_input_as_handled()
         elif joy_button.button_index == JOY_BUTTON_B:
             _set_virtual_cursor_active(true)
             _emit_mouse_button(MOUSE_BUTTON_RIGHT, joy_button.pressed)
@@ -364,7 +372,7 @@ func _ensure_open_pit_cursor_material() -> void:
 func _refresh_cursor_display_mode() -> void:
     if _cursor_sprite == null:
         return
-    var force_sprite_cursor: bool = _open_pit_cursor_enabled and _scene_enabled
+    var force_sprite_cursor: bool = (_always_draw_pointer or _open_pit_cursor_enabled) and _scene_enabled
     Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN if force_sprite_cursor or _virtual_cursor_active else Input.MOUSE_MODE_VISIBLE)
     _cursor_sprite.visible = _scene_enabled and (force_sprite_cursor or _virtual_cursor_active)
 

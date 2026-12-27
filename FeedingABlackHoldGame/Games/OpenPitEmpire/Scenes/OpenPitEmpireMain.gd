@@ -2700,16 +2700,14 @@ func _update_ship(delta: float) -> void:
     if desired_velocity == Vector2.ZERO:
         ship_vel = ship_vel.move_toward(Vector2.ZERO, effective_speed * delta * 2.0)
     ship_pos += ship_vel * delta
-    if ship_pos.length() > 10.0:
-        last_move_dir = ship_vel.normalized() if ship_vel.length() > 5.0 else ship_pos.normalized()
+    if ship_vel.length() > 5.0:
+        last_move_dir = ship_vel.normalized()
     var aim_dir := desired_velocity.normalized() if desired_velocity.length() > 5.0 else Vector2.ZERO
     if autopilot_enabled and not autopilot_returning and autopilot_aim_dir.length_squared() > 0.001:
         aim_dir = autopilot_aim_dir.normalized()
         last_move_dir = aim_dir
     if aim_dir.length() > 0.01:
         visual_rotation = lerp_angle(visual_rotation, aim_dir.angle() + PI * 0.5, ROTATION_SPEED * delta)
-    elif last_move_dir.length() > 0.01:
-        visual_rotation = lerp_angle(visual_rotation, last_move_dir.angle() + PI * 0.5, ROTATION_SPEED * delta * 0.4)
     var collision_start_us := perf_probe_begin()
     _resolve_ship_collision()
     perf_probe_end("update_ship_collision", collision_start_us)

@@ -136,13 +136,19 @@ func _ready() -> void:
         combined_button.pressed.connect(_on_combined_button_pressed)
 
     if _is_data_breach_inc_mode():
-        if open_pit_button != null:
-            open_pit_button.grab_focus()
+        VirtualCursor.use_open_pit_orbit_cursor(false)
+        VirtualCursor.set_scene_enabled(true, true)
+        if open_pit_button != null and not Input.get_connected_joypads().is_empty():
+            VirtualCursor.move_to_control(open_pit_button)
     elif vanguard_button != null:
         vanguard_button.grab_focus()
 
     call_deferred("_show_pending_multi_mode_summary")
     Callable(self, "_initial_game_card_layout_after_ready").call_deferred()
+
+func _exit_tree() -> void:
+    if _is_data_breach_inc_mode():
+        VirtualCursor.set_scene_enabled(false)
 
 func _initial_game_card_layout_after_ready() -> void:
     await get_tree().process_frame

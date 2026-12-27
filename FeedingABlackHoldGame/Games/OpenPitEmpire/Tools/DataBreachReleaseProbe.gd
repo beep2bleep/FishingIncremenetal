@@ -8,7 +8,7 @@ func _verify() -> void:
     var valid := bool(ProjectSettings.get_setting("global/Demo", false)) == demo
     valid = valid and int(ProjectSettings.get_setting("steam/initialization/app_id", 0)) == (4671300 if demo else 4671270)
     valid = valid and str(ProjectSettings.get_setting("application/config/name", "")) == "Data Breach Inc.: Hacking Incremental"
-    valid = valid and str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-review.1"
+    valid = valid and str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-controller.6"
     valid = valid and not OS.has_feature("editor")
     for path in ["res://Games/OpenPitEmpire/DataBreachTelemetry.gd", "res://Games/OpenPitEmpire/Scenes/OpenPitEmpireMain.gd", "res://Games/OpenPitEmpire/Scenes/OpenPitEmpireShipRenderer.gd", "res://UpgradeScreen.gd"]:
         valid = valid and load(path) != null
