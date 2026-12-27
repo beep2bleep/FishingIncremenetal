@@ -138,7 +138,7 @@ func _process(_delta: float) -> void:
     if absf(fuel_ratio - _last_fuel_ratio) > 0.003:
         _last_fuel_ratio = fuel_ratio
         needs_redraw = true
-    if absf(cargo_ratio - _last_cargo_ratio) > 0.003:
+    if scene_ref.cargo_warning_strength > 0.0 or absf(cargo_ratio - _last_cargo_ratio) > 0.003:
         _last_cargo_ratio = cargo_ratio
         needs_redraw = true
     if absf(power_ratio - _last_power_ratio) > 0.003:
@@ -412,7 +412,7 @@ func _draw_power_rings(vp: float) -> void:
         var flash_mix := 0.4 + 0.6 * (0.5 + 0.5 * sin(scene_ref.ship_glow_phase * flash_speed))
         fuel_color = fuel_color.lerp(Color(1.0, 0.18, 0.12, 1.0), clampf(low_fuel_t * flash_mix, 0.0, 1.0))
     _draw_resource_ring(20.0, fuel_ratio, fuel_color, 0.18 + vp * 0.04, true)
-    var cargo_color := Color(0.3, 1.0, 0.72, 0.92)
+    var cargo_color := Color(0.3, 1.0, 0.72, 0.92).lerp(Color(1.0, 0.08, 0.08), scene_ref.cargo_warning_strength)
     var cargo_overfill := maxf(0.0, cargo_ratio - 1.0)
     if cargo_overfill > 0.0:
         var overfill_pulse := 0.5 + 0.5 * sin(scene_ref.ship_glow_phase * 5.0)

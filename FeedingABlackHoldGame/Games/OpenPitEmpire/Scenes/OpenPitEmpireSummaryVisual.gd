@@ -126,37 +126,39 @@ func _draw_summary_map(rect: Rect2, title: String, include_run: bool) -> void:
 	draw_string(get_theme_default_font(), rect.position + Vector2(0.0, 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, 14, Color(0.88, 0.96, 1.0, 0.95))
 	var map_rect := Rect2(rect.position + Vector2(0.0, 22.0), rect.size - Vector2(0.0, 22.0))
 	draw_rect(map_rect, Color(0.03, 0.06, 0.09, 0.96), true)
-	var points: Array = summary_data.get("map_points", [])
-	if points.is_empty():
+	var texture: Texture2D = summary_data.get("map_after" if include_run else "map_before")
+	if texture == null:
 		draw_string(get_theme_default_font(), map_rect.position + Vector2(8.0, map_rect.size.y * 0.5), tr("No map data"), HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x, 14, Color(0.72, 0.82, 0.92, 0.8))
 		return
-	var bounds: Dictionary = summary_data.get("map_bounds", {})
-	var min_x := float(bounds.get("min_x", -100.0))
-	var min_y := float(bounds.get("min_y", -100.0))
-	var span_x := maxf(1.0, float(bounds.get("span_x", 200.0)))
-	var span_y := maxf(1.0, float(bounds.get("span_y", 200.0)))
-	var scale := minf(map_rect.size.x / span_x, map_rect.size.y / span_y)
-	var draw_size := Vector2(span_x * scale, span_y * scale)
-	var draw_origin := map_rect.position + (map_rect.size - draw_size) * 0.5
-	draw_rect(Rect2(draw_origin, draw_size), Color(0.045, 0.075, 0.11, 0.78), true)
-	var cell_size := Vector2(maxf(1.0, ceilf(scale)), maxf(1.0, ceilf(scale)))
-	for point_variant in points:
-		var point: Dictionary = point_variant
-		var source := str(point.get("source", "block"))
-		var p := Vector2i(int(point.get("x", 0)), int(point.get("y", 0)))
-		var x := draw_origin.x + (float(p.x) - min_x) * scale
-		var y := draw_origin.y + (float(p.y) - min_y) * scale
-		var color := _map_point_color(point) if include_run or source == "block" else BLOCK_COLOR
-		draw_rect(Rect2(Vector2(x, y), cell_size), color, true)
+	var pixels := texture.get_size()
+	var draw_size := pixels * minf(map_rect.size.x / pixels.x, map_rect.size.y / pixels.y)
+	var target := Rect2(map_rect.get_center() - draw_size * 0.5, draw_size)
+	draw_rect(target, Color(0.045, 0.075, 0.11, 0.78), true)
+	draw_texture_rect(texture, target, false)
 	_draw_legend(map_rect)
 
-func _map_point_color(point: Dictionary) -> Color:
-	var source := str(point.get("source", "block"))
-	if source == "player":
-		return PLAYER_TRACE_COLOR
-	if source == "drone":
-		return DRONE_TRACE_COLOR
-	match int(point.get("type", 0)):
+# Rasterize once per flight. Dictionary iteration order can change after loading
+# sections, so sampling every nth entry produced artificial holes in both maps.
+static func build_maps(bounds: Rect2, blocks: Dictionary, mined: Dictionary) -> Dictionary:
+	var origin := Vector2i(bounds.position)
+	var size_px := Vector2i(bounds.size) + Vector2i.ONE
+	var after := Image.create(size_px.x, size_px.y, false, Image.FORMAT_RGBA8)
+	var area := Rect2i(Vector2i.ZERO, size_px)
+	for key in blocks:
+		var pixel := Vector2i(key) - origin
+		if area.has_point(pixel):
+			after.set_pixelv(pixel, _block_color(int(blocks[key].get("type", 0))))
+	var before := Image.new()
+	before.copy_from(after)
+	for key in mined:
+		var pixel := Vector2i(key) - origin
+		if area.has_point(pixel):
+			before.set_pixelv(pixel, BLOCK_COLOR)
+			after.set_pixelv(pixel, DRONE_TRACE_COLOR if mined[key] == "drone" else PLAYER_TRACE_COLOR)
+	return {"map_before": ImageTexture.create_from_image(before), "map_after": ImageTexture.create_from_image(after)}
+
+static func _block_color(block_type: int) -> Color:
+	match block_type:
 		1:
 			return CORE_COLOR
 		2:

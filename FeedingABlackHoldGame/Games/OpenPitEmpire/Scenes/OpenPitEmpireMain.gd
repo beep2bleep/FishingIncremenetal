@@ -322,6 +322,8 @@ var extraction_start_pos := Vector2.ZERO
 var extraction_target_pos := Vector2.ZERO
 var extraction_camera_anchor := Vector2.ZERO
 var cargo_units := 0
+var cargo_warning_time := 0.0
+var cargo_warning_strength := 0.0
 var cargo_money := 0
 var nodes_mined := 0
 var xp_earned_this_run := 0
@@ -1757,6 +1759,8 @@ func _start_run() -> void:
     ship_trail_timer = 0.0
     pickups.clear()
     cargo_units = 0
+    cargo_warning_time = 0.0
+    cargo_warning_strength = 0.0
     cargo_money = 0
     nodes_mined = 0
     xp_earned_this_run = 0
@@ -2043,6 +2047,8 @@ func _complete_core_defense_for_validation(core: Dictionary) -> void:
 func _bank_rewards_before_core_defense() -> void:
     var total_money := cargo_money
     for pickup in pickups:
+        if pickup.get("rejected", false):
+            continue
         total_money += int(pickup.get("money", 0))
     _sync_breach_chat_persistent_state()
     if total_money <= 0 and xp_earned_this_run <= 0 and core_currency_earned_this_run <= 0 and cores_destroyed_this_run <= 0:
@@ -2079,6 +2085,8 @@ func _bank_rewards_before_core_defense() -> void:
     _flush_core_defeat_analytics("partial_save_before_core_defense")
     cargo_money = 0
     cargo_units = 0
+    cargo_warning_time = 0.0
+    cargo_warning_strength = 0.0
     pickups.clear()
     xp_earned_this_run = 0
     core_currency_earned_this_run = 0
@@ -2145,6 +2153,8 @@ func _finish_demo_green_core_end_if_needed(core_id: int) -> bool:
 
 func _fill_demo_end_cargo() -> void:
     for pickup in pickups:
+        if pickup.get("rejected", false):
+            continue
         cargo_money += int(pickup.get("money", 0))
         cargo_units += int(pickup.get("cargo", 1))
     pickups.clear()
@@ -5269,17 +5279,27 @@ func _spawn_pickup(world_pos: Vector2, block: Dictionary) -> void:
     payout *= _get_effective_payout_multiplier()
     var money := int(round(payout))
     if bool(runtime_stats.get("instant_collect", false)) or ship_pos.distance_to(world_pos) <= _get_effective_pickup_radius():
-        _collect_pickup(money, 1)
+        if _collect_pickup(money, 1):
+            return
+    # Keep overflow visible, without merging it into bankable drops.
+    if _cargo_full():
+        if pickups.size() < MAX_WORLD_PICKUPS and pickups_spawned_this_frame < PICKUP_SPAWN_SOFT_CAP_PER_FRAME:
+            pickups.append({"position": world_pos, "money": money, "cargo": 1, "rejected": true})
+            pickups_spawned_this_frame += 1
         return
     if pickups.size() >= MAX_WORLD_PICKUPS or pickups_spawned_this_frame >= PICKUP_SPAWN_SOFT_CAP_PER_FRAME:
         if not pickups.is_empty():
-            var closest_idx := 0
+            var closest_idx := -1
             var closest_dist := INF
             for pickup_idx in range(pickups.size()):
+                if pickups[pickup_idx].get("rejected", false):
+                    continue
                 var dist := Vector2(pickups[pickup_idx].get("position", Vector2.ZERO)).distance_squared_to(world_pos)
                 if dist < closest_dist:
                     closest_dist = dist
                     closest_idx = pickup_idx
+            if closest_idx < 0:
+                return
             pickups[closest_idx]["money"] = int(pickups[closest_idx].get("money", 0)) + money
             pickups[closest_idx]["cargo"] = int(pickups[closest_idx].get("cargo", 1)) + 1
         else:
@@ -5300,6 +5320,10 @@ func _spawn_pickup(world_pos: Vector2, block: Dictionary) -> void:
 
 func _update_pickups(delta: float) -> void:
     var perf_start_us := perf_probe_begin()
+    cargo_warning_time = maxf(0.0, cargo_warning_time - delta)
+    var full := _cargo_full()
+    var pulse := 0.5 + 0.5 * cos(Time.get_ticks_msec() * 0.001 * TAU * 1.75)
+    cargo_warning_strength = pulse * (1.0 if cargo_warning_time > 0.0 else (0.78 if full else 0.0))
     for idx in range(pickups.size() - 1, -1, -1):
         var pickup := pickups[idx]
         pickup["position"] = Vector2(pickup.get("position", Vector2.ZERO)) + Vector2(pickup.get("drift", Vector2.ZERO)) * delta
@@ -5310,18 +5334,31 @@ func _update_pickups(delta: float) -> void:
                 if Vector2(pickup.get("position", Vector2.ZERO)).distance_to(drone_pos) <= _get_effective_pickup_radius():
                     collect = true
                     break
-        if collect:
-            _collect_pickup(int(pickup.get("money", 0)), int(pickup.get("cargo", 1)))
+        if not collect:
+            pickup["in_range"] = false
+            continue
+        var units := int(pickup.get("cargo", 1))
+        if pickup.get("in_range", false) and not editor_debug_unlimited_cargo and cargo_units + units > int(runtime_stats.get("cargo_capacity", 15)):
+            continue
+        if _collect_pickup(int(pickup.get("money", 0)), units):
             pickups.remove_at(idx)
+        else:
+            pickup["rejected"] = true
+            pickup["in_range"] = true
     perf_probe_end("update_pickups", perf_start_us)
 
-func _collect_pickup(money: int, cargo: int) -> void:
+func _cargo_full() -> bool:
+    return not editor_debug_unlimited_cargo and cargo_units >= int(runtime_stats.get("cargo_capacity", 15))
+
+func _collect_pickup(money: int, cargo: int) -> bool:
     if not editor_debug_unlimited_cargo and cargo_units + cargo > int(runtime_stats.get("cargo_capacity", 15)):
-        return
+        cargo_warning_time = 1.15
+        return false
     cargo_units += cargo
     cargo_money += money
     if breach_chat != null:
         breach_chat.record_money(money)
+    return true
 
 func _get_effective_pickup_radius() -> float:
     var radius := float(runtime_stats.get("pickup_radius", 64.0))
@@ -5959,9 +5996,15 @@ func _show_demo_layer_locked_chat_hint() -> void:
     _push_breach_log(_format_breach_system_line("OPEN_PIT_CHAT_DEMO_LAYER_LOCKED"))
 
 func _show_power_ready_chat_hint() -> void:
-    if power_ready_chat_visible or not _is_power_ready() or _is_power_active() or bool(runtime_stats.get("power_auto_trigger", false)):
+    if autopilot_enabled or bool(runtime_stats.get("power_auto_trigger", false)) or not _is_power_ready() or _is_power_active():
+        _dismiss_power_ready_chat_hint()
         return
-    power_ready_chat_line = _format_breach_system_line("OPEN_PIT_CHAT_POWER_READY_HINT")
+    var gamepad := ControllerIcons != null and ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
+    var line := _format_breach_system_line("OPEN_PIT_CHAT_POWER_READY_GAMEPAD" if gamepad else "OPEN_PIT_CHAT_POWER_READY_HINT")
+    if power_ready_chat_visible and power_ready_chat_line == line:
+        return
+    _dismiss_power_ready_chat_hint()
+    power_ready_chat_line = line
     _push_breach_log(power_ready_chat_line)
     power_ready_chat_visible = true
 
@@ -6041,6 +6084,8 @@ func _finish_run(returned: bool, reason: String) -> void:
     var total_money := cargo_money + mining_drone_money
     if returned:
         for pickup in pickups:
+            if pickup.get("rejected", false):
+                continue
             total_money += int(pickup.get("money", 0))
     var keep_percent := 1.0 if returned else float(runtime_stats.get("salvage_keep", 0.0))
     var money_award := int(round(float(total_money) * keep_percent))
@@ -6092,9 +6137,9 @@ func _finish_run(returned: bool, reason: String) -> void:
         "captured_units": captured_units,
         "drone_captured_units": mining_drone_cargo_units_banked,
         "node_note": _get_summary_node_note(),
-        "map_points": _get_summary_map_points(),
-        "map_bounds": _get_summary_map_bounds(),
     }
+    if planet_data != null and not is_validation_run:
+        visual_data.merge(SUMMARY_VISUAL_SCRIPT.build_maps(planet_data.get_map_bounds(), blocks, destroyed_cells_this_run))
     for visual in [summary_graph, summary_money_history_chart, summary_xp_history_chart, summary_before_map, summary_after_map, summary_node_capture_chart]:
         if visual != null and is_instance_valid(visual):
             visual.set_summary_data(visual_data)
@@ -6604,48 +6649,6 @@ func _format_large_number(value: int) -> String:
     var sign := "-" if value < 0 else ""
     return "%s%.1f%s" % [sign, amount, suffix]
 
-func _get_summary_map_bounds() -> Dictionary:
-    if planet_data == null:
-        return {"min_x": -100.0, "min_y": -100.0, "span_x": 200.0, "span_y": 200.0}
-    var bounds: Rect2 = planet_data.get_map_bounds()
-    return {
-        "min_x": bounds.position.x,
-        "min_y": bounds.position.y,
-        "span_x": maxf(1.0, bounds.size.x),
-        "span_y": maxf(1.0, bounds.size.y),
-    }
-
-func _get_summary_map_points() -> Array[Dictionary]:
-    var points: Array[Dictionary] = []
-    if planet_data == null:
-        return points
-    var skip_blocks := maxi(1, int(ceili(float(blocks.size()) / 48000.0)))
-    var idx := 0
-    for key_variant in blocks.keys():
-        if idx % skip_blocks == 0:
-            var p := Vector2i(key_variant)
-            var block: Dictionary = blocks.get(key_variant, {})
-            points.append({
-                "x": p.x,
-                "y": p.y,
-                "source": "block",
-                "type": int(block.get("type", BlockType.NORMAL)),
-            })
-        idx += 1
-    var skip_mined := maxi(1, int(ceili(float(destroyed_cells_this_run.size()) / 6000.0)))
-    idx = 0
-    for mined_variant in destroyed_cells_this_run.keys():
-        if idx % skip_mined == 0:
-            var mined_pos := Vector2i(mined_variant)
-            points.append({
-                "x": mined_pos.x,
-                "y": mined_pos.y,
-                "source": str(destroyed_cells_this_run.get(mined_variant, "player")),
-                "type": BlockType.NORMAL,
-            })
-        idx += 1
-    return points
-
 func _get_live_remaining_layer_block_counts() -> Dictionary:
     if planet_data != null and planet_data.has_method("get_remaining_layer_block_counts"):
         return Dictionary(planet_data.call("get_remaining_layer_block_counts")).duplicate(true)
@@ -6682,6 +6685,7 @@ func _refresh_hud() -> void:
     var show_release_hud := _should_show_release_hud()
     _apply_release_hud_visibility(show_release_hud)
     var cargo_capacity_text := tr("OPEN_PIT_INF") if editor_debug_unlimited_cargo else str(int(runtime_stats.get("cargo_capacity", 15)))
+    timer_label.modulate = Color.WHITE.lerp(Color(1.3, 0.12, 0.12), cargo_warning_strength)
     timer_label.text = _trf("OPEN_PIT_HUD_CARGO", [cargo_units, cargo_capacity_text])
     var pending_drone_rewards := _get_mining_drone_pending_reward_totals()
     var visible_run_money := cargo_money + mining_drone_money + int(pending_drone_rewards.get("money", 0))
