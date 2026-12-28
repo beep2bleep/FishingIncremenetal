@@ -2447,9 +2447,7 @@ func _should_show_countermeasure_mode_jump_controls() -> bool:
     return OS.has_feature("editor") or _has_countermeasure_direct_access_unlocked()
 
 func _has_countermeasure_direct_access_unlocked() -> bool:
-    var data: Dictionary = OPEN_PIT_PROGRESS_SCRIPT.load_data()
-    var purchased: Array = data.get("purchased_core_upgrades", [])
-    return "countermeasure_suite" in purchased
+    return OPEN_PIT_PROGRESS_SCRIPT.has_countermeasure_access()
 
 func _setup_editor_sell_popup_menu() -> void:
     if not OS.has_feature("editor"):

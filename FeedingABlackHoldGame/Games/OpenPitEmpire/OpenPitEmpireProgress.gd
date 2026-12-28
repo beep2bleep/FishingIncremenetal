@@ -204,6 +204,10 @@ static func get_wallet() -> int:
 static func get_upgrade_levels() -> Dictionary:
     return load_data().get("upgrades", {}).duplicate(true)
 
+static func has_countermeasure_access() -> bool:
+    var purchased: Array = load_data().get("purchased_core_upgrades", [])
+    return "countermeasure_bridge" in purchased or "countermeasure_suite" in purchased
+
 static func get_core_wallet() -> int:
     return int(load_data().get("core_currency", 0))
 

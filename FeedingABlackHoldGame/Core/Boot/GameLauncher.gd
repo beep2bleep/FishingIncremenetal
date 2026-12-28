@@ -955,7 +955,7 @@ func _ensure_game_card_lock_overlay(button: Button) -> void:
     lock_band.rotation_degrees = -10.0
     lock_band.visible = false
     lock_band.add_theme_stylebox_override("panel", _make_demo_lock_band_style())
-    if button == red_sky_button and _is_data_breach_inc_mode():
+    if button in [mining_button, red_sky_button] and _is_data_breach_inc_mode():
         # Keep the stamp centered on the artwork as the title and detail wrap.
         var preview := button.get_meta("card_preview_panel") as PanelContainer
         var overlay := Control.new()
@@ -1001,7 +1001,7 @@ func _ensure_game_card_lock_overlay(button: Button) -> void:
 func _set_game_card_lock(button: Button, locked: bool, text: String = "") -> void:
     if button == null or not is_instance_valid(button):
         return
-    if button == red_sky_button and _is_data_breach_inc_mode() and not button.has_meta("card_preview_panel"):
+    if button in [mining_button, red_sky_button] and _is_data_breach_inc_mode() and not button.has_meta("card_preview_panel"):
         return
     _ensure_game_card_lock_overlay(button)
     var lock_band := button.get_meta("card_lock_band", null) as PanelContainer
@@ -1112,7 +1112,7 @@ func _apply_countermeasure_launcher_card_state(button: Button, game_id: String) 
     if not _is_data_breach_inc_mode():
         return
     var visible_on_launcher := _should_show_countermeasure_launcher_card(game_id)
-    var locked := visible_on_launcher and not _has_countermeasure_full_game_unlock()
+    var locked := visible_on_launcher and not OPEN_PIT_PROGRESS_SCRIPT.has_countermeasure_access()
     button.visible = visible_on_launcher
     button.disabled = locked or not visible_on_launcher
     _set_game_card_lock(button, locked, "LOCKED\nRoot key upgrade needed")
@@ -1124,7 +1124,7 @@ func _refresh_countermeasure_card_locks() -> void:
     _apply_countermeasure_launcher_card_state(red_sky_button, Util.ACTIVE_GAME_RED_SKY)
 
 func _should_show_countermeasure_launcher_card(game_id: String) -> bool:
-    return _has_countermeasure_full_game_unlock() or _has_countermeasure_been_encountered(game_id)
+    return OPEN_PIT_PROGRESS_SCRIPT.has_countermeasure_access() or _has_countermeasure_been_encountered(game_id)
 
 func _has_countermeasure_full_game_unlock() -> bool:
     var data: Dictionary = OPEN_PIT_PROGRESS_SCRIPT.load_data()

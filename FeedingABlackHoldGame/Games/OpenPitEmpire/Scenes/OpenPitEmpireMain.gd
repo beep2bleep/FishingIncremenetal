@@ -8244,6 +8244,9 @@ func _get_max_attackable_zone() -> int:
         3:
             return PLANET_DATA_SCRIPT.Zone.GHOST
         4, 5:
+            # Kernel Breach lifts the zone cap. PlanetData still checks every boss.
+            if _has_core_upgrade("kernel_breach"):
+                return PLANET_DATA_SCRIPT.Zone.CENTER
             return PLANET_DATA_SCRIPT.Zone.ROOT
         _:
             return PLANET_DATA_SCRIPT.Zone.PROXY
