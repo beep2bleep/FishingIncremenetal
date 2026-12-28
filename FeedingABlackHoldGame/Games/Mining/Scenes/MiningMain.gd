@@ -252,6 +252,8 @@ var variation_reroll_button: Button
 var settings_panel: PanelContainer
 var settings_content: Settings
 var aim_cursor_screen_pos := Vector2.ZERO
+var stick_steering := false
+var stick_direction := Vector2.ZERO
 var bank_trips := 0
 var delivery_dump_count := 0
 var simulation_elapsed := 0.0
@@ -454,12 +456,15 @@ func _process_multi_mode_intro(delta: float) -> bool:
     return multi_mode_intro_timer > 0.0
 
 func _exit_tree() -> void:
+    VirtualCursor.set_scene_enabled(false)
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _process(delta: float) -> void:
     if _process_multi_mode_intro(delta):
         return
     if run_state == RUN_STATES.RUNNING and not _is_settings_open():
+        if not autoplay_enabled:
+            _update_miner_stick()
         _update_autoplay_pointer()
         _process_running(delta)
     elif run_state == RUN_STATES.ENDING and not _is_settings_open():
@@ -477,9 +482,14 @@ func _input(event: InputEvent) -> void:
     if event is InputEventMouseMotion:
         if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and run_state == RUN_STATES.RUNNING and not _is_settings_open():
             var motion_event := event as InputEventMouseMotion
+            if motion_event.relative.is_zero_approx() or VirtualCursor.is_virtual_mouse_event(event):
+                return
+            stick_steering = false
             aim_cursor_screen_pos = _clamp_cursor_to_viewport(aim_cursor_screen_pos + motion_event.relative * AIM_CURSOR_SENSITIVITY)
         else:
             var visible_motion_event := event as InputEventMouseMotion
+            if run_state == RUN_STATES.RUNNING and not _is_settings_open() and not visible_motion_event.relative.is_zero_approx() and not VirtualCursor.is_virtual_mouse_event(event):
+                stick_steering = false
             aim_cursor_screen_pos = _clamp_cursor_to_viewport(visible_motion_event.position)
     elif event is InputEventMouseButton:
         var mouse_button_event := event as InputEventMouseButton
@@ -2921,9 +2931,27 @@ func _play_mining_donk(volume_db_offset: float = 0.0) -> void:
         rng.randf_range(-DONK_PITCH_VARIATION, DONK_PITCH_VARIATION)
     )
 
+func _update_miner_stick() -> void:
+    var strongest := Vector2.ZERO
+    for device in Input.get_connected_joypads():
+        var axes := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
+        if axes.length_squared() > strongest.length_squared():
+            strongest = axes
+    _apply_miner_stick(strongest)
+
+func _apply_miner_stick(axes: Vector2) -> void:
+    stick_direction = axes.normalized() if axes.length() > VirtualCursor.STICK_DEADZONE else Vector2.ZERO
+    if not stick_direction.is_zero_approx():
+        stick_steering = true
+    # Releasing the stick must stop movement even while the camera catches up.
+    if stick_steering:
+        aim_cursor_screen_pos = _clamp_cursor_to_viewport(_world_to_screen(player_pos + stick_direction * DRILL_RANGE))
+
 func _get_pointer_direction() -> Vector2:
     if autoplay_enabled:
         return autoplay_pointer_direction
+    if stick_steering:
+        return stick_direction
     var mouse_world: Vector2 = _screen_to_world(aim_cursor_screen_pos)
     var dir: Vector2 = mouse_world - player_pos
     if dir.length() < 8.0:
@@ -3035,6 +3063,8 @@ func _draw_aim_cursor() -> void:
     draw_circle(aim_cursor_screen_pos, 1.5, outer_color)
 
 func _reset_aim_cursor() -> void:
+    stick_steering = ControllerIcons.get_last_input_type() == ControllerIcons.InputType.CONTROLLER
+    stick_direction = Vector2.ZERO
     aim_cursor_screen_pos = get_viewport_rect().size * 0.5
 
 func _clamp_cursor_to_viewport(position: Vector2) -> Vector2:
@@ -3046,7 +3076,10 @@ func _clamp_cursor_to_viewport(position: Vector2) -> Vector2:
 
 func _refresh_mouse_capture_state() -> void:
     var should_capture: bool = run_state == RUN_STATES.RUNNING and not _is_settings_open() and not autoplay_enabled and not simulation_mode_active
-    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if should_capture else Input.MOUSE_MODE_VISIBLE
+    var menu_cursor := not simulation_mode_active and (_is_settings_open() or run_state == RUN_STATES.SUMMARY)
+    VirtualCursor.set_scene_enabled(menu_cursor)
+    if not menu_cursor:
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if should_capture else Input.MOUSE_MODE_VISIBLE
 
 func _is_settings_open() -> bool:
     return settings_panel != null and settings_panel.visible

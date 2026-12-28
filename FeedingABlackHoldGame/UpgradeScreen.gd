@@ -3558,8 +3558,7 @@ func _update_go_again_button_state() -> void:
         return
     if Util.is_open_pit_game_active():
         go_again_button.disabled = false
-        var open_pit_data := OPEN_PIT_PROGRESS_SCRIPT.load_data()
-        go_again_button.text = _trf("OPEN_PIT_START_FLIGHT", [int(open_pit_data.get("attempt_history", []).size()) + 1])
+        go_again_button.text = tr("OPEN_PIT_START_FLIGHT")
         go_again_button.tooltip_text = ""
         go_again_button.modulate = Color(1.0, 1.0, 1.0, 1.0)
         return

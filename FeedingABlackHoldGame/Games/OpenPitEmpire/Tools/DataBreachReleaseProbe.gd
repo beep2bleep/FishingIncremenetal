@@ -8,7 +8,7 @@ func _verify() -> void:
     var valid := bool(ProjectSettings.get_setting("global/Demo", false)) == demo
     valid = valid and int(ProjectSettings.get_setting("steam/initialization/app_id", 0)) == (4671300 if demo else 4671270)
     valid = valid and str(ProjectSettings.get_setting("application/config/name", "")) == "Data Breach Inc.: Hacking Incremental"
-    valid = valid and str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-controller.9"
+    valid = valid and str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-controller.10"
     valid = valid and not OS.has_feature("editor")
     var menu_font: Font = load("res://Theme/Montserrat-SemiBold.ttf")
     var chinese: Font = load("res://Theme/Fallbacks/NotoSansCJKsc-Regular.otf")
