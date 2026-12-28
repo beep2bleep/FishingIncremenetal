@@ -309,6 +309,8 @@ var current_depth_level := 1
 var current_layer_depth := 1
 var current_layer_name := ""
 var time_left := 30.0
+# Count only the fuel actually credited so refills never shorten recorded sortie time.
+var final_core_fuel_restored := 0.0
 var run_finished := false
 var _ship_cursor_hidden := false
 var has_left_spawn := false
@@ -475,6 +477,7 @@ var summary_return_button: Button
 var summary_glyph: ControllerGlyph
 var summary_hold_device := -1
 var summary_return_requested := false
+var return_to_launcher_after_save := false
 var summary_hold_seconds := 0.0
 var summary_shown_ms := 0
 const SUMMARY_HOLD_SECONDS := 1.0
@@ -811,7 +814,7 @@ func apply_validation_autopilot_mode(mode: String) -> void:
 func get_validation_run_summary() -> Dictionary:
     var cargo_capacity := int(runtime_stats.get("cargo_capacity", 15))
     var run_time := float(runtime_stats.get("run_time", 30.0))
-    var mining_time := maxf(0.0, run_time - time_left)
+    var mining_time := maxf(0.0, run_time + final_core_fuel_restored - time_left)
     var pending_drone_rewards := _get_mining_drone_pending_reward_totals()
     var total_drone_cargo := mining_drone_cargo_units_banked + int(pending_drone_rewards.get("cargo_units", 0))
     var total_cargo_units := cargo_units + total_drone_cargo
@@ -1030,6 +1033,7 @@ func _setup_pause_menu() -> void:
     pause_menu.name = "InGamePauseMenu"
     pause_menu.resume_requested.connect(_on_pause_resume_requested)
     pause_menu.end_run_requested.connect(_on_pause_end_run_requested)
+    pause_menu.main_menu_requested.connect(_on_pause_main_menu_requested)
     add_child(pause_menu)
 
 func _handle_pause_menu_input(event: InputEvent) -> bool:
@@ -1067,6 +1071,11 @@ func _close_pause_menu() -> void:
 
 func _on_pause_resume_requested() -> void:
     _close_pause_menu()
+
+func _on_pause_main_menu_requested() -> void:
+    return_to_launcher_after_save = true
+    _on_pause_end_run_requested()
+    _request_summary_return()
 
 func _on_pause_end_run_requested() -> void:
     _close_pause_menu()
@@ -1716,6 +1725,7 @@ func _start_run() -> void:
     current_layer_depth = 1
     defense_transition_pending = false
     planet_radius_cells = PLANET_RADIUS_CELLS
+    final_core_fuel_restored = 0.0
     time_left = float(runtime_stats.get("run_time", 30.0))
     barriers_left = DEFAULT_STARTING_BARRIERS + int(runtime_stats.get("barriers", 0)) + (1 if _has_core_upgrade("barrier_regen") else 0)
     shield_invuln_timer = 0.0
@@ -3582,7 +3592,7 @@ func _build_core_analytics_fields(core_id: int, core: Dictionary = {}, extra_fie
         "depth_level": current_depth_level,
         "flight": current_flight_number,
         "run_time_seconds": run_time,
-        "sortie_time_seconds": maxf(0.0, run_time - time_left),
+        "sortie_time_seconds": maxf(0.0, run_time + final_core_fuel_restored - time_left),
         "nodes_mined": nodes_mined,
         "cores_destroyed_this_run": cores_destroyed_this_run,
         "total_cores_destroyed": int(persistent_data.get("total_cores_destroyed", 0)),
@@ -6091,7 +6101,7 @@ func _finish_run(returned: bool, reason: String) -> void:
     var money_award := int(round(float(total_money) * keep_percent))
     var xp_award := xp_earned_this_run + mining_drone_xp
     if retention_telemetry != null:
-        retention_telemetry.record("run_end", {"returned": returned, "reason": reason, "money_award": money_award, "nodes_mined": nodes_mined, "cores_destroyed": cores_destroyed_this_run, "sortie_seconds": maxf(0.0, float(runtime_stats.get("run_time", 30.0)) - time_left), "cargo_units": cargo_units})
+        retention_telemetry.record("run_end", {"returned": returned, "reason": reason, "money_award": money_award, "nodes_mined": nodes_mined, "cores_destroyed": cores_destroyed_this_run, "sortie_seconds": maxf(0.0, float(runtime_stats.get("run_time", 30.0)) + final_core_fuel_restored - time_left), "cargo_units": cargo_units})
         retention_telemetry.enter_stage("summary", {"flight": current_flight_number, "reason": reason})
         retention_telemetry.milestone("first_run_complete")
         if returned:
@@ -6110,7 +6120,7 @@ func _finish_run(returned: bool, reason: String) -> void:
         _flush_breach_chat(true)
         epilogue = breach_chat.build_summary_epilogue()
     var run_time := maxf(0.0, float(runtime_stats.get("run_time", 30.0)))
-    var mining_time := maxf(0.0, run_time - time_left)
+    var mining_time := maxf(0.0, run_time + final_core_fuel_restored - time_left)
     var cargo_capacity := int(runtime_stats.get("cargo_capacity", 15))
     var captured_units := cargo_units + mining_drone_cargo_units_banked
     var current_attempt_summary := {
@@ -6248,7 +6258,7 @@ func _finish_run_save_async(money_award: int, xp_award: int, reason: String) -> 
     var planet_snapshot: Dictionary = {}
     var has_sector_updates := false
     var run_time := maxf(0.0, float(runtime_stats.get("run_time", 30.0)))
-    var sortie_time_seconds := maxf(0.0, run_time - time_left)
+    var sortie_time_seconds := maxf(0.0, run_time + final_core_fuel_restored - time_left)
     var previous_total_cores_destroyed := int(persistent_data.get("total_cores_destroyed", 0))
     _sync_breach_chat_persistent_state()
     if planet_data != null:
@@ -7504,6 +7514,10 @@ func _return_to_upgrades() -> void:
     _set_autopilot_fast_forward_steps(1)
     _set_autopilot_no_render_enabled(false)
     _save_planet_snapshot()
+    if return_to_launcher_after_save:
+        Global.clear_upgrade_tree_cache()
+        SceneChanger.change_to_new_scene(Util.get_game_hub_scene_path(), null, 0.2)
+        return
     SceneChanger.change_to_new_scene(Util.get_upgrade_scene_path(), null, 0.2)
 
 func _tick_timer_dict(dict_ref: Dictionary, delta: float) -> void:
@@ -8377,6 +8391,10 @@ func _handle_final_core_phase_transition(phase: int) -> void:
             break
     if final_core.is_empty():
         return
+    var capacity := float(runtime_stats.get("run_time", 30.0))
+    var refill := minf(capacity * 0.25, maxf(0.0, capacity - time_left))
+    time_left += refill
+    final_core_fuel_restored += refill
     bottom_cutscene_anchor = grid_to_world(Vector2i(int(final_core.center.x), int(final_core.center.y)))
     _push_ship_outside_final_core_arena(final_core)
     var restored_positions: Array[Vector2i] = planet_data.regenerate_final_core_arena()
@@ -8394,7 +8412,7 @@ func _handle_final_core_phase_transition(phase: int) -> void:
             planet_renderer.queue_fill_updates(restored_positions)
     if minimap != null and not autopilot_no_render_enabled:
         minimap.queue_redraw()
-    _push_breach_log("[color=#ff7d7d]ALERT[/color]  kernel tier %d sealed. arena regenerated." % [phase + 1])
+    _push_breach_log("[color=#ff7d7d]ALERT[/color]  kernel tier %d sealed. arena regenerated. +%.1fs fuel" % [phase + 1, refill])
 
 func _get_final_core_data() -> Dictionary:
     if planet_data == null:

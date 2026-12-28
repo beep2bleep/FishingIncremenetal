@@ -247,6 +247,8 @@ func _should_show_deepcore_demo_leaderboard() -> bool:
 func _get_leaderboard_panel_title() -> String:
     if Util.is_open_pit_game_active():
         return tr("Data Breach Leaderboards")
+    if Util.is_red_sky_game_active():
+        return "Red Sky Defense - " + tr("UPGRADE_LEADERBOARD")
     if _should_show_deepcore_demo_leaderboard():
         return tr("DEEPCORE_DEMO_LEADERBOARD_TITLE")
     return tr("MINING_LEADERBOARDS_TITLE")
@@ -286,8 +288,8 @@ var state: int:
 var use_upgrade_cursor := false
 
 func _ready() -> void :
+    use_upgrade_cursor = Util.is_open_pit_game_active() or Util.is_mining_game_active() or Util.is_red_sky_game_active()
     if Util.is_open_pit_game_active():
-        use_upgrade_cursor = true
         preload("res://Games/OpenPitEmpire/DataBreachTelemetry.gd").ensure(self).enter_stage("upgrades")
     _open_pit_startup_ready_started_msec = Time.get_ticks_msec()
     var ready_step_started_msec := _open_pit_startup_ready_started_msec
@@ -1573,6 +1575,10 @@ func _on_leaderboard_button_pressed() -> void:
         open_pit_chat_panel.hide()
     leaderboard_panel_open = not leaderboard_panel_open
     if leaderboard_panel_open and SteamHandler != null and SteamHandler.has_method("request_active_fishing_leaderboards"):
+        if Util.is_mining_game_active():
+            SteamHandler.submit_side_game_records(MINING_PROGRESS_SCRIPT.load_data())
+        elif Util.is_red_sky_game_active():
+            SteamHandler.submit_side_game_records(RED_SKY_PROGRESS_SCRIPT.load_data())
         SteamHandler.request_active_fishing_leaderboards()
     _refresh_leaderboard_panel()
     _refresh_open_pit_chat_panel()
@@ -1618,10 +1624,10 @@ func _refresh_leaderboard_panel() -> void:
             lines.append(tr(description_key))
         elif str(config.get("description", "")).strip_edges() != "":
             lines.append(tr(str(config.get("description", "")).strip_edges()))
-        var local_best: float = _get_local_leaderboard_best_time(board_id, level)
-        lines.append(tr("Your best: %s") % (_format_leaderboard_time(local_best) if local_best >= 0.0 else "--"))
-        var status: String = SteamHandler.get_cached_leaderboard_status(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_status") else "Unavailable"
         var score_unit: String = str(config.get("score_unit", "milliseconds"))
+        var local_best: float = _get_local_leaderboard_best_time(board_id, level)
+        lines.append(tr("Your best: %s") % (_format_leaderboard_score(int(local_best), score_unit) if score_unit == "number" else _format_leaderboard_time(local_best)))
+        var status: String = SteamHandler.get_cached_leaderboard_status(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_status") else "Unavailable"
         var submitted_score: int = SteamHandler.get_cached_leaderboard_last_submitted_score(board_id) if SteamHandler != null and SteamHandler.has_method("get_cached_leaderboard_last_submitted_score") else -1
         if submitted_score >= 0:
             lines.append(tr("Steam submitted: %s") % _format_leaderboard_score(submitted_score, score_unit))
@@ -1655,12 +1661,18 @@ func _format_leaderboard_time(seconds: float) -> String:
 func _format_leaderboard_score(score: int, score_unit: String = "milliseconds") -> String:
     if score < 0:
         return "--"
+    if score_unit == "number":
+        return str(score)
     if score_unit == "seconds":
         return Util.format_time(float(score))
     return Util.format_time(float(score) / 1000.0)
 
 func _get_local_leaderboard_best_time(board_id: String, level: int) -> float:
     match board_id:
+        "DeepcoreDeepestTier":
+            return MINING_PROGRESS_SCRIPT.get_display_depth_tier(int(MINING_PROGRESS_SCRIPT.load_data().get("deepest_level_unlocked", 1)))
+        "RedSkyBestScore", "RedSkyBestWave":
+            return float(RED_SKY_PROGRESS_SCRIPT.load_data().get("best_wave" if board_id == "RedSkyBestWave" else "best_score", 0))
         "DeepcoreTimeToTier8":
             return SaveHandler.get_deepcore_tier8_time()
         "Defeat Demo":

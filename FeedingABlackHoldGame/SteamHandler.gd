@@ -231,6 +231,12 @@ func _debug_print_leaderboard_api() -> void:
 func _rebuild_leaderboard_name_maps() -> void:
     leaderboard_name_to_id.clear()
     leaderboard_id_to_name.clear()
+    # The launcher can switch modes while a Steam lookup is still pending.
+    if _is_data_breach_inc_build():
+        for id in [LEADERBOARD_DEEPCORE_TIME_TO_TIER8, "DeepcoreDeepestTier", "RedSkyBestScore", "RedSkyBestWave",
+                LEADERBOARD_DATA_BREACH_DEMO_DEFEAT if _is_demo_build() else LEADERBOARD_DATA_BREACH_FULL_CLEAR]:
+            leaderboard_id_to_name[id] = id
+            leaderboard_name_to_id[id] = id
     for config: Dictionary in get_active_fishing_leaderboard_configs():
         var board_id: String = str(config.get("id", ""))
         var board_name: String = str(config.get("steam_name", ""))
@@ -262,7 +268,33 @@ func _resolve_steam_app_id() -> int:
         return STEAM_VANGUARD_DEMO_APP_ID
     return STEAM_VANGUARD_APP_ID
 
+func submit_side_game_records(data: Dictionary) -> void:
+    if not _is_data_breach_inc_build() or not steam_enabled or OS.has_feature("editor"):
+        return
+    if Util.is_mining_game_active():
+        var tier := preload("res://Games/Mining/MiningProgress.gd").get_display_depth_tier(int(data.get("deepest_level_unlocked", 1)))
+        if tier > 1:
+            _submit_leaderboard_score("DeepcoreDeepestTier", tier)
+        var seconds := SaveHandler.get_deepcore_tier8_time()
+        if seconds > 0.0 and tier >= 8:
+            submit_deepcore_tier8_time(seconds)
+    elif Util.is_red_sky_game_active():
+        if int(data.get("best_score", 0)) > 0:
+            _submit_leaderboard_score("RedSkyBestScore", int(data.best_score))
+        if int(data.get("best_wave", 0)) > 0:
+            _submit_leaderboard_score("RedSkyBestWave", int(data.best_wave))
+
+func _side_board(id: String, title_key: String, unit := "number") -> Dictionary:
+    return {"id": id, "steam_name": id, "title_key": title_key, "score_unit": unit}
+
 func get_active_fishing_leaderboard_configs() -> Array[Dictionary]:
+    if _is_data_breach_inc_build():
+        if Util.is_red_sky_game_active():
+            return [_side_board("RedSkyBestScore", "RANK_BEST_SCORE"), _side_board("RedSkyBestWave", "RANK_WAVES")]
+        if Util.is_mining_game_active():
+            return [_side_board("DeepcoreDeepestTier", "RANK_DEPTH"), _side_board(LEADERBOARD_DEEPCORE_TIME_TO_TIER8, "DEEPCORE_LEADERBOARD_TIME_TO_TIER8", "milliseconds")]
+        if not Util.is_open_pit_game_active():
+            return []
     if Util.is_red_sky_game_active() or Util.is_turkey_game_active() or Util.is_reel_into_darkness_game_active():
         return []
     if Util.is_open_pit_game_active():

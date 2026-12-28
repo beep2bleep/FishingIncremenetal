@@ -5,6 +5,7 @@ const SETTINGS_SCENE := preload("res://Settings.tscn")
 
 signal resume_requested
 signal end_run_requested
+signal main_menu_requested
 
 var _open := false
 var _overlay: ColorRect
@@ -13,6 +14,7 @@ var _title_label: Label
 var _settings_content: Settings
 var _end_run_button: Button
 var _resume_button: Button
+var _main_menu_button: Button
 
 func _ready() -> void:
 	layer = 50
@@ -99,7 +101,18 @@ func _build_ui() -> void:
 	_end_run_button.add_theme_font_size_override("font_size", 30)
 	_end_run_button.pressed.connect(_on_end_run_pressed)
 	_style_button(_end_run_button)
-	layout.add_child(_end_run_button)
+	var actions := HBoxContainer.new()
+	layout.add_child(actions)
+	_end_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_end_run_button)
+	_main_menu_button = Button.new()
+	_main_menu_button.name = "MainMenuButton"
+	_main_menu_button.visible = main_menu_requested.has_connections() and bool(ProjectSettings.get_setting("global/DataBreachIncMode", false))
+	_main_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_main_menu_button.add_theme_font_size_override("font_size", 30)
+	_main_menu_button.pressed.connect(main_menu_requested.emit)
+	_style_button(_main_menu_button)
+	actions.add_child(_main_menu_button)
 
 	_resume_button = Button.new()
 	_resume_button.name = "SettingsCloseButton"
@@ -145,6 +158,7 @@ func _style_button(button: Button) -> void:
 	button.add_theme_stylebox_override("pressed", hover)
 
 func _refresh_text() -> void:
+	_main_menu_button.text = tr("MAIN MENU")
 	if _title_label != null and is_instance_valid(_title_label):
 		_title_label.text = tr("UI_SETTINGS_TITLE")
 	if _end_run_button != null and is_instance_valid(_end_run_button):

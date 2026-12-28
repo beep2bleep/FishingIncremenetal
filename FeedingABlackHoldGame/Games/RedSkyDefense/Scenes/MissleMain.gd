@@ -715,6 +715,8 @@ func _setup_pause_menu() -> void:
     pause_menu.name = "InGamePauseMenu"
     pause_menu.resume_requested.connect(_on_pause_resume_requested)
     pause_menu.end_run_requested.connect(_on_pause_end_run_requested)
+    if not _is_multi_mode_challenge_active() or _is_open_pit_defense_challenge_active():
+        pause_menu.main_menu_requested.connect(_on_pause_main_menu_requested)
     add_child(pause_menu)
 
 func _ensure_crt_overlay() -> void:
@@ -3306,6 +3308,7 @@ func _finish_run(reason: String, from_pause_end_run: bool = false) -> void:
     last_run_results = _build_run_results(reason, from_pause_end_run)
     RED_SKY_PROGRESS.track_run_end(run_start_wave, persistent_data, waves_cleared, score, reason)
     persistent_data = RED_SKY_PROGRESS.apply_run_results(last_run_results)
+    SteamHandler.submit_side_game_records(persistent_data)
     summary_title_label.text = tr("Red Sky Defense Summary")
     summary_stats_label.text = str(last_run_results.get("summary_stats_text", ""))
     continue_button.text = tr("Return to Upgrades")
@@ -4533,6 +4536,16 @@ func _close_pause_menu() -> void:
 
 func _on_pause_resume_requested() -> void:
     _close_pause_menu()
+
+func _on_pause_main_menu_requested() -> void:
+    if _is_open_pit_defense_challenge_active():
+        _restore_open_pit_defense_progress_snapshot()
+        Global.open_pit_defense_challenge = {}
+        Global.open_pit_defense_result = {}
+    else:
+        _on_pause_end_run_requested()
+    Global.clear_upgrade_tree_cache()
+    SceneChanger.change_to_new_scene(Util.get_game_hub_scene_path(), null, 0.2)
 
 func _on_pause_end_run_requested() -> void:
     _close_pause_menu()

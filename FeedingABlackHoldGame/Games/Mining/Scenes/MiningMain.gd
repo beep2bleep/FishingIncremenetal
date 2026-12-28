@@ -1581,8 +1581,10 @@ func _finish_run(reason_key: String) -> void:
         if previous_display_tier < 8 and projected_display_tier >= 8:
             var tier8_time_seconds: float = SaveHandler.fishing_run_clock_seconds
             var registered_time: bool = SaveHandler.register_deepcore_tier8_time(tier8_time_seconds)
-            if registered_time and bool(ProjectSettings.get_setting("global/Demo", false)) and SteamHandler != null and SteamHandler.has_method("submit_deepcore_tier8_time"):
+            if registered_time and not simulation_mode_active and not ProjectSettings.get_setting("global/DataBreachIncMode", false) and bool(ProjectSettings.get_setting("global/Demo", false)) and SteamHandler != null and SteamHandler.has_method("submit_deepcore_tier8_time"):
                 SteamHandler.submit_deepcore_tier8_time(tier8_time_seconds)
+        if not simulation_mode_active:
+            SteamHandler.submit_side_game_records(persistent_data)
         else:
             SaveHandler.save_fishing_progress()
     else:
@@ -4934,7 +4936,20 @@ func _setup_system_controls() -> void:
     end_run_button.add_theme_font_size_override("font_size", 30)
     end_run_button.pressed.connect(_on_settings_end_run_pressed)
     _style_utility_button(end_run_button)
-    vbox.add_child(end_run_button)
+    var actions := HBoxContainer.new()
+    actions.name = "RunActions"
+    vbox.add_child(actions)
+    end_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    actions.add_child(end_run_button)
+    var main_menu := Button.new()
+    main_menu.name = "MainMenuButton"
+    main_menu.text = tr("MAIN MENU")
+    main_menu.visible = bool(ProjectSettings.get_setting("global/DataBreachIncMode", false)) and (not _is_multi_mode_challenge_active() or _is_open_pit_defense_challenge_active())
+    main_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    main_menu.add_theme_font_size_override("font_size", 30)
+    main_menu.pressed.connect(_on_pause_main_menu_requested)
+    _style_utility_button(main_menu)
+    actions.add_child(main_menu)
 
     var close_button: Button = Button.new()
     close_button.name = "SettingsCloseButton"
@@ -5096,6 +5111,16 @@ func _on_settings_close_pressed() -> void:
         settings_panel.hide()
     _refresh_mouse_capture_state()
 
+func _on_pause_main_menu_requested() -> void:
+    if _is_open_pit_defense_challenge_active():
+        _restore_open_pit_defense_progress_snapshot()
+        Global.open_pit_defense_challenge = {}
+        Global.open_pit_defense_result = {}
+    else:
+        _on_settings_end_run_pressed()
+    Global.clear_upgrade_tree_cache()
+    SceneChanger.change_to_new_scene(Util.get_game_hub_scene_path(), null, 0.2)
+
 func _on_settings_end_run_pressed() -> void:
     if run_state != RUN_STATES.RUNNING:
         return
@@ -5139,7 +5164,10 @@ func _refresh_localized_text() -> void:
     if variation_reroll_button != null and is_instance_valid(variation_reroll_button):
         variation_reroll_button.text = tr("MINING_REROLL")
     if settings_panel != null and is_instance_valid(settings_panel):
-        var end_run_button: Button = settings_panel.get_node_or_null("MarginContainer/VBoxContainer/EndRunButton")
+        var main_menu := settings_panel.find_child("MainMenuButton", true, false) as Button
+        if main_menu != null:
+            main_menu.text = tr("MAIN MENU")
+        var end_run_button := settings_panel.find_child("EndRunButton", true, false) as Button
         if end_run_button != null:
             end_run_button.text = tr("MINING_END_RUN")
         var close_button: Button = settings_panel.get_node_or_null("MarginContainer/VBoxContainer/SettingsCloseButton")
