@@ -77,7 +77,7 @@ var settings_title_label: Label
 var settings_content: Settings
 var settings_quit_button: Button
 var settings_close_button: Button
-var reset_all_meta_progress_dialog: ConfirmationDialog
+var reset_all_meta_progress_dialog
 var language_button: Button
 var language_panel: PanelContainer
 var language_title_label: Label
@@ -165,6 +165,8 @@ func _notification(what: int) -> void:
         _refresh_text()
 
 func _input(event: InputEvent) -> void:
+    if reset_all_meta_progress_dialog != null and reset_all_meta_progress_dialog.visible:
+        return
     if not event.is_action_pressed("escape") and not event.is_action_pressed("back"):
         return
     if _is_language_panel_open():
@@ -389,7 +391,7 @@ func _setup_reset_all_meta_progress_controls() -> void:
     _style_utility_button(reset_all_meta_progress_button)
     add_child(reset_all_meta_progress_button)
 
-    reset_all_meta_progress_dialog = ConfirmationDialog.new()
+    reset_all_meta_progress_dialog = preload("res://ResetConfirmation.gd").new() if _is_data_breach_inc_mode() else ConfirmationDialog.new()
     reset_all_meta_progress_dialog.name = "ResetAllMetaProgressDialog"
     reset_all_meta_progress_dialog.confirmed.connect(_on_reset_all_meta_progress_confirmed)
     add_child(reset_all_meta_progress_dialog)

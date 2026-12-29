@@ -108,7 +108,7 @@ func _trf(key: String, args: Array = []) -> String:
     if used_brace_placeholders or args.is_empty():
         return translated
     return translated % args
-var reset_progress_confirm_dialog: ConfirmationDialog
+var reset_progress_confirm_dialog
 var legacy_reset_dialog: ConfirmationDialog
 var settings_button: Button
 var return_to_main_menu_button: Button
@@ -464,6 +464,8 @@ func _return_to_game_launcher() -> void:
     SceneChanger.change_to_new_scene(Util.PATH_GAME_LAUNCHER, null, 0.2)
 
 func _input(event: InputEvent) -> void :
+    if reset_progress_confirm_dialog != null and reset_progress_confirm_dialog.visible:
+        return
     if Global.game_state == Util.GAME_STATES.UPGRADES:
         if use_upgrade_cursor and is_active and state == STATES.SHOWING_TREE and not _is_any_popup_visible():
             if event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
@@ -3037,7 +3039,7 @@ func _setup_reset_progress_controls() -> void:
     reset_progress_button.pressed.connect(_on_reset_progress_button_pressed)
     %CanvasLayer2.add_child(reset_progress_button)
 
-    reset_progress_confirm_dialog = ConfirmationDialog.new()
+    reset_progress_confirm_dialog = preload("res://ResetConfirmation.gd").new() if use_upgrade_cursor else ConfirmationDialog.new()
     reset_progress_confirm_dialog.name = "ResetProgressConfirmDialog"
     reset_progress_confirm_dialog.title = tr("UPGRADE_CONFIRM_RESET_TITLE")
     reset_progress_confirm_dialog.dialog_text = tr("UPGRADE_CONFIRM_RESET_BODY")
