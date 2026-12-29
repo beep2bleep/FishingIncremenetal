@@ -335,7 +335,7 @@ var shield_recovery_timer := 0.0
 var barrier_hit_number_pulse_timer := 0.0
 var boss_defeated := false
 var campaign_victory := false
-var victory_screen: CenterContainer
+var victory_screen: Control
 var current_combo := 0
 var combo_timer := 0.0
 var combo_peak := 0
@@ -1456,7 +1456,7 @@ func _build_ui() -> void:
     summary_overlay.visible = false
     hud_layer.add_child(summary_overlay)
 
-    var summary_center := CenterContainer.new()
+    var summary_center := Control.new()
     summary_center.anchor_right = 1.0
     summary_center.anchor_bottom = 1.0
     summary_overlay.add_child(summary_center)
@@ -1465,6 +1465,7 @@ func _build_ui() -> void:
     summary_panel.custom_minimum_size = Vector2(1380.0, 1010.0)
     summary_panel.add_theme_stylebox_override("panel", panel_style.duplicate(true))
     summary_center.add_child(summary_panel)
+    preload("res://RunPanelFit.gd").new().attach(summary_panel)
 
     var summary_margin := MarginContainer.new()
     summary_margin.add_theme_constant_override("margin_left", 16)
@@ -6205,7 +6206,7 @@ func _show_victory(seconds: float) -> void:
     _reset_summary_hold()
     summary_return_requested = false
     summary_overlay.get_child(0).hide()
-    victory_screen = CenterContainer.new()
+    victory_screen = Control.new()
     victory_screen.name = "CampaignVictory"
     summary_overlay.add_child(victory_screen)
     victory_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -6218,6 +6219,7 @@ func _show_victory(seconds: float) -> void:
     frame.set_content_margin_all(54)
     panel.add_theme_stylebox_override("panel", frame)
     victory_screen.add_child(panel)
+    preload("res://RunPanelFit.gd").new().attach(panel)
     var stack := VBoxContainer.new()
     stack.custom_minimum_size.x = 980
     stack.add_theme_constant_override("separation", 22)

@@ -408,6 +408,7 @@ const SUMMARY_POINTER_RECOVERY_FRAMES := 3
 var _summary_pointer_recovery_frames_remaining := 0
 
 func _ready() -> void:
+    preload("res://RunPanelFit.gd").new().attach(summary_panel, Vector2(1080, 800))
     rng.randomize()
     multi_mode_step = MULTI_GAME_MODE.get_active_step_for_game(Util.ACTIVE_GAME_RED_SKY)
     open_pit_defense_step = _get_open_pit_defense_step()
@@ -1612,7 +1613,7 @@ func _get_enemy_archetype_stats(enemy_type: String, wave: int, viewport: Vector2
                 "mass": 32.0,
                 "standoff_y": viewport.y * rng.randf_range(0.12, 0.16),
                 "orbit_radius": rng.randf_range(92.0, 124.0),
-                "shoot_timer": rng.randf_range(0.55, 0.95),
+                "shoot_timer": rng.randf_range(0.55, 0.95) * (2.0 if wave == 5 else 1.0),
                 "drift_strength": rng.randf_range(10.0, 20.0),
                 "boss_pattern": 0,
                 "boss_burst_timer": 0.0
@@ -2327,6 +2328,7 @@ func _process_enemies(delta: float) -> void:
         match enemy_type:
             BOSS_TYPE:
                 var boss_wave: int = int(enemy.get("wave", current_wave))
+                var damage_factor := 0.25 if boss_wave == 5 else 1.0
                 var boss_center := Vector2(
                     clampf(base_pos.x + lane_offset * 0.16 + sin(lifetime * 0.18 + movement_seed) * 118.0, 140.0, viewport.x - 140.0),
                     float(enemy.get("standoff_y", viewport.y * 0.13))
@@ -2342,32 +2344,32 @@ func _process_enemies(delta: float) -> void:
                     enemy["boss_pattern"] = pattern + 1
                     match pattern:
                         0:
-                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 11, 6, 0.58, {"radius": 17.0, "speed": 228.0 + float(boss_wave) * 7.0, "damage": 20.0 + float(boss_wave) * 2.4, "lifetime": 6.4})
+                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 11, 6, 0.58, {"radius": 17.0, "speed": 228.0 + float(boss_wave) * 7.0, "damage": (20.0 + float(boss_wave) * 2.4) * damage_factor, "lifetime": 6.4})
                         1:
                             _spawn_enemy_projectile(
                                 pos,
                                 (base_pos - pos).normalized(),
                                 boss_wave + 12,
-                                {"radius": 22.0, "speed": 168.0 + float(boss_wave) * 5.0, "damage": 34.0 + float(boss_wave) * 3.6, "lifetime": 7.2, "penetrator": true}
+                                {"radius": 22.0, "speed": 168.0 + float(boss_wave) * 5.0, "damage": (34.0 + float(boss_wave) * 3.6) * damage_factor, "lifetime": 7.2, "penetrator": true}
                             )
                             _spawn_floating_text("PENETRATOR", pos + Vector2(0.0, -28.0), Color(1.0, 0.45, 0.82, 1.0), 20)
                         2:
                             for ring_i in range(9):
                                 var ring_angle: float = float(ring_i) / 9.0 * TAU + lifetime
-                                _spawn_enemy_projectile(pos, Vector2.RIGHT.rotated(ring_angle), boss_wave + 8, {"radius": 11.0, "speed": 198.0 + float(boss_wave) * 5.5, "damage": 12.0 + float(boss_wave) * 1.6, "lifetime": 5.2})
+                                _spawn_enemy_projectile(pos, Vector2.RIGHT.rotated(ring_angle), boss_wave + 8, {"radius": 11.0, "speed": 198.0 + float(boss_wave) * 5.5, "damage": (12.0 + float(boss_wave) * 1.6) * damage_factor, "lifetime": 5.2})
                         3:
-                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 10, 4, 0.22, {"radius": 14.0, "speed": 268.0 + float(boss_wave) * 8.0, "damage": 16.0 + float(boss_wave) * 2.0, "lifetime": 5.0})
-                            _spawn_enemy_projectile_spread(pos, Vector2.UP.rotated(0.35), boss_wave + 9, 3, 0.5, {"radius": 13.0, "speed": 232.0 + float(boss_wave) * 7.0, "damage": 15.0 + float(boss_wave) * 1.9, "lifetime": 5.4})
+                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 10, 4, 0.22, {"radius": 14.0, "speed": 268.0 + float(boss_wave) * 8.0, "damage": (16.0 + float(boss_wave) * 2.0) * damage_factor, "lifetime": 5.0})
+                            _spawn_enemy_projectile_spread(pos, Vector2.UP.rotated(0.35), boss_wave + 9, 3, 0.5, {"radius": 13.0, "speed": 232.0 + float(boss_wave) * 7.0, "damage": (15.0 + float(boss_wave) * 1.9) * damage_factor, "lifetime": 5.4})
                         _:
-                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 13, 7, 0.72, {"radius": 16.0, "speed": 252.0 + float(boss_wave) * 7.5, "damage": 18.0 + float(boss_wave) * 2.2, "lifetime": 6.0})
+                            _spawn_enemy_projectile_spread(pos, (base_pos - pos).normalized(), boss_wave + 13, 7, 0.72, {"radius": 16.0, "speed": 252.0 + float(boss_wave) * 7.5, "damage": (18.0 + float(boss_wave) * 2.2) * damage_factor, "lifetime": 6.0})
                             if rng.randf() < 0.42:
                                 _spawn_enemy_projectile(
                                     pos + Vector2(0.0, 22.0),
                                     (base_pos - pos).normalized().rotated(rng.randf_range(-0.12, 0.12)),
                                     boss_wave + 11,
-                                    {"radius": 19.0, "speed": 152.0 + float(boss_wave) * 4.0, "damage": 30.0 + float(boss_wave) * 3.2, "lifetime": 7.0, "penetrator": true}
+                                    {"radius": 19.0, "speed": 152.0 + float(boss_wave) * 4.0, "damage": (30.0 + float(boss_wave) * 3.2) * damage_factor, "lifetime": 7.0, "penetrator": true}
                                 )
-                    enemy["shoot_timer"] = max(0.42, 1.05 - float(boss_wave) * 0.018 + rng.randf_range(0.02, 0.16))
+                    enemy["shoot_timer"] = max(0.42, 1.05 - float(boss_wave) * 0.018 + rng.randf_range(0.02, 0.16)) * (2.0 if boss_wave == 5 else 1.0)
             "carrier":
                 var carrier_orbit_angle: float = lifetime * 0.85 + movement_seed * 0.65
                 var carrier_center := Vector2(

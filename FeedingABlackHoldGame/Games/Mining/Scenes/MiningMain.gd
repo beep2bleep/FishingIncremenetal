@@ -1632,6 +1632,7 @@ func _configure_summary_panel() -> void:
     shop_panel.offset_top = -445.0
     shop_panel.offset_right = 690.0
     shop_panel.offset_bottom = 365.0
+    preload("res://RunPanelFit.gd").new().attach(shop_panel, Vector2(1380, 810))
     checkpoint_header.hide()
     checkpoint_list.hide()
     loadout_header.hide()
