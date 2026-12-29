@@ -203,6 +203,9 @@ static func get_target_bonus_level(target_game_id: String) -> int:
 static func get_target_bonus_multiplier(target_game_id: String) -> float:
     return 1.0 + BONUS_MULT_PER_TIER * float(get_target_bonus_level(target_game_id))
 
+static func should_show_cross_bonus_node() -> bool:
+    return Util.is_all_high_level_mode_active() and not bool(ProjectSettings.get_setting("global/DataBreachIncMode", false))
+
 static func is_cross_bonus_key(sim_key: String) -> bool:
     return str(sim_key).begins_with(CROSS_NODE_KEY_PREFIX)
 
