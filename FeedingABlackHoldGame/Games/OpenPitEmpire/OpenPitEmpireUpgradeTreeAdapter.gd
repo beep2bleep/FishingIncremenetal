@@ -137,7 +137,10 @@ static func apply_simulation_upgrades() -> void:
     for entry in BALANCE.get_xp_upgrade_catalog():
         _append_upgrade(entry, saved_upgrades, next_id, best_layer_clear_percents)
         next_id += 1
+    var cleared := bool(PROGRESS.load_data().get("boss_defeated", false))
     for entry in BALANCE.get_core_upgrade_catalog():
+        if entry.id == "core:core_stasis" and not cleared and not saved_upgrades.has(entry.id):
+            continue
         _append_upgrade(entry, saved_upgrades, next_id, best_layer_clear_percents)
         next_id += 1
 

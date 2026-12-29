@@ -21,7 +21,7 @@ func _run() -> void:
         _check(bool(ProjectSettings.get_setting("global/Demo", false)) == expected_demo, "Export must use the intended full/demo mode")
         _check(int(ProjectSettings.get_setting("steam/initialization/app_id", 0)) == (4671300 if expected_demo else 4671270), "Export must use the intended Steam app ID")
         _check(str(ProjectSettings.get_setting("application/config/name", "")) == "Data Breach Inc.: Hacking Incremental", "Export must contain the new title")
-        _check(str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-controller.13", "Export must contain the new analytics cohort")
+        _check(str(ProjectSettings.get_setting("gameanalytics/build", "")) == "v1.3.2-controller.14", "Export must contain the new analytics cohort")
         _check(not OS.has_feature("editor"), "Release validation must run in the exported executable")
     var util := root.get_node("Util")
     util.set_active_game_id(util.ACTIVE_GAME_OPEN_PIT)

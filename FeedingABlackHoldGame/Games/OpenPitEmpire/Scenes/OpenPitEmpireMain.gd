@@ -334,6 +334,8 @@ var shield_invuln_timer := 0.0
 var shield_recovery_timer := 0.0
 var barrier_hit_number_pulse_timer := 0.0
 var boss_defeated := false
+var campaign_victory := false
+var victory_screen: CenterContainer
 var current_combo := 0
 var combo_timer := 0.0
 var combo_peak := 0
@@ -994,6 +996,11 @@ func _sync_ship_input(_type = null, _device = null) -> void:
     Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func _input(event: InputEvent) -> void:
+    if victory_screen != null:
+        if event.is_action_pressed("ui_accept") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A):
+            get_viewport().set_input_as_handled()
+            _dismiss_victory()
+        return
     if run_finished and not demo_core8_dialog_active and summary_overlay.visible:
         if event is InputEventMouse and not VirtualCursor.is_virtual_mouse_event(event):
             if (event is InputEventMouseMotion and not event.relative.is_zero_approx()) or (event is InputEventMouseButton and event.pressed):
@@ -1731,6 +1738,7 @@ func _start_run() -> void:
     shield_invuln_timer = 0.0
     shield_recovery_timer = 0.0
     barrier_hit_number_pulse_timer = 0.0
+    campaign_victory = false
     boss_defeated = bool(persistent_data.get("boss_defeated", false))
     _build_planet()
     _apply_attackable_zone_cap()
@@ -2841,7 +2849,7 @@ func _get_autopilot_return_reason() -> String:
     if cargo_capacity > 0 and cargo_units >= cargo_capacity and not core_attack and not editor_debug_unlimited_cargo:
         return "cargo full"
     var run_time := maxf(1.0, float(runtime_stats.get("run_time", 30.0)))
-    if time_left <= run_time * AUTOPILOT_FUEL_RETURN_RATIO and not core_attack and not editor_debug_unlimited_fuel:
+    if not _is_core_fuel_stasis_active() and time_left <= run_time * AUTOPILOT_FUEL_RETURN_RATIO and not core_attack and not editor_debug_unlimited_fuel:
         return "fuel reserve %.0fs" % ceil(run_time * AUTOPILOT_FUEL_RETURN_RATIO)
     return ""
 
@@ -4888,6 +4896,7 @@ func _damage_block(pos: Vector2i, damage: float, defer_visual_sync: bool = false
         if source != "mining_drone" and int(result.get("type", BlockType.NORMAL)) == BlockType.ELECTRIC and bool(runtime_stats.get("electric_enabled", false)):
             _trigger_electric_chain(pos, world, defer_visual_sync)
         if int(result.get("type", BlockType.NORMAL)) == BlockType.CORE and bool(result.get("final_core", false)):
+            campaign_victory = validation_autopilot_mode == "" and not bool(ProjectSettings.get_setting("global/Demo", false))
             boss_defeated = true
             _finish_run(true, "The final core ruptured.")
             perf_probe_end("damage_block", perf_start_us)
@@ -6192,6 +6201,57 @@ func _save_planet_snapshot() -> void:
             planet_data.mark_saved_sections_clean(dirty_sections.keys())
     PROGRESS.save_runtime_planet_data(current_depth_level, planet_data)
 
+func _show_victory(seconds: float) -> void:
+    _reset_summary_hold()
+    summary_return_requested = false
+    summary_overlay.get_child(0).hide()
+    victory_screen = CenterContainer.new()
+    victory_screen.name = "CampaignVictory"
+    summary_overlay.add_child(victory_screen)
+    victory_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var panel := PanelContainer.new()
+    var frame := StyleBoxFlat.new()
+    frame.bg_color = Color("#061629")
+    frame.border_color = Color("#43f4ca")
+    frame.set_border_width_all(3)
+    frame.set_corner_radius_all(18)
+    frame.set_content_margin_all(54)
+    panel.add_theme_stylebox_override("panel", frame)
+    victory_screen.add_child(panel)
+    var stack := VBoxContainer.new()
+    stack.custom_minimum_size.x = 980
+    stack.add_theme_constant_override("separation", 22)
+    panel.add_child(stack)
+    _victory_line(stack, tr("GAME_OVER_THANK_YOU"), 48, Color.WHITE)
+    stack.add_child(HSeparator.new())
+    _victory_line(stack, tr("DBI_CLEAR_TIME"), 28, Color("#9bdafa"))
+    _victory_line(stack, Util.format_time(seconds), 84, Color("#43f4ca"))
+    _victory_line(stack, tr("DBI_AFTER_CLEAR"), 30, Color("#deefff"))
+    var next := Button.new()
+    next.text = tr("UI_CONTINUE")
+    next.custom_minimum_size.y = 78
+    next.add_theme_font_size_override("font_size", 32)
+    _apply_demo_wishlist_button_style(next)
+    next.pressed.connect(_dismiss_victory)
+    stack.add_child(next)
+
+func _victory_line(stack: VBoxContainer, message: String, font_size: int, color: Color) -> void:
+    var line := Label.new()
+    line.text = message
+    line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    line.add_theme_font_size_override("font_size", font_size)
+    line.add_theme_color_override("font_color", color)
+    stack.add_child(line)
+
+func _dismiss_victory() -> void:
+    if victory_screen == null:
+        return
+    victory_screen.queue_free()
+    victory_screen = null
+    summary_overlay.get_child(0).show()
+    summary_shown_ms = Time.get_ticks_msec()
+
 func _request_summary_return() -> void:
     if summary_return_requested or demo_core8_dialog_active:
         return
@@ -6307,6 +6367,9 @@ func _finish_run_save_async(money_award: int, xp_award: int, reason: String) -> 
     persistent_data = PROGRESS.load_data()
     _flush_core_defeat_analytics("sortie_finish")
     _submit_clear_time_leaderboards_if_needed(previous_total_cores_destroyed, sortie_time_seconds)
+    if campaign_victory:
+        Global.clear_upgrade_tree_cache()
+        _show_victory(float(persistent_data.get("run_clock_seconds", 0.0)))
     _show_demo_core8_end_screen_if_needed(previous_total_cores_destroyed)
     if not summary_save_pending:
         if summary_return_button != null:
@@ -6711,7 +6774,7 @@ func _refresh_hud() -> void:
         if breach_log_label != null and breach_log_label.text == "":
             _render_breach_log()
         return
-    var fuel_text := tr("OPEN_PIT_INF") if editor_debug_unlimited_fuel else _trf("OPEN_PIT_SECONDS_SHORT", [snappedf(time_left, 0.1)])
+    var fuel_text := tr("OPEN_PIT_INF") if editor_debug_unlimited_fuel or _is_core_fuel_stasis_active() else _trf("OPEN_PIT_SECONDS_SHORT", [snappedf(time_left, 0.1)])
     if extracting:
         cargo_label.text = _trf("OPEN_PIT_HUD_FUEL_EXTRACTING", [fuel_text])
     elif _is_return_zone_charging():
@@ -8218,18 +8281,7 @@ func _has_core_upgrade(upgrade_id: String) -> bool:
     return upgrade_id in purchased
 
 func _is_core_fuel_stasis_active() -> bool:
-    return _has_core_upgrade("core_stasis") and _is_ship_inside_live_core_circle()
-
-func _is_ship_inside_live_core_circle() -> bool:
-    if planet_data == null:
-        return false
-    for core_variant in planet_data.cores:
-        var core: Dictionary = core_variant
-        if not bool(core.get("alive", false)):
-            continue
-        if _is_ship_in_core_influence(core):
-            return true
-    return false
+    return _has_core_upgrade("core_stasis")
 
 func _core_unlocks_center() -> bool:
     return bool(persistent_data.get("free_planet_mode", false)) or _has_core_upgrade("center_unlock")

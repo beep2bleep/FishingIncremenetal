@@ -308,6 +308,10 @@ static func apply_tree_purchase(upgrade_id: String, level: int, wallet_after_pur
             return
         var core_upgrade_id: String = upgrade_id.trim_prefix(BALANCE.CORE_PREFIX)
         var purchased: Array = data.get("purchased_core_upgrades", []).duplicate()
+        if core_upgrade_id not in BALANCE.CORE_ORDER:
+            return
+        if core_upgrade_id == "core_stasis" and not bool(data.get("boss_defeated", false)):
+            return
         if core_upgrade_id not in purchased:
             purchased.append(core_upgrade_id)
         data["purchased_core_upgrades"] = purchased
